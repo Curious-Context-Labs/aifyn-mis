@@ -1,0 +1,17 @@
+MD5 of the files in this zip (new) and of the files they replace (expected on the PC before, i.e. after 1122d)
+
+app/analytics.py  new 669a9eae0a24e1b6610aaf19eb0dca21  replaces 5cc456fc22cf0cb4f1dbedaf5aaffe28
+app/qa3.py  new c1ee90650b9372b79e5b6b7ef2eac4b8  replaces 31196c3577dcf5a5b2fdc230d7d1680e
+app/mis_qa.py  new 715d9f7fecf45e28ca4300be3deb70ea  replaces b5bc1b8bc4f0f9ffb2e823bd44d33f59
+app/telegram_bot.py  new 5b1630204574b24b79cfa56dab2d3db1  replaces 9e44d8bb3857f872b2dc0a4030d1e157
+app/mis.py  new e22b6b8a94bfb482b901e2359681e9cf  replaces 299f55ab86ade79fa3a9bb51ccc00c12
+app/ops.py  new 509bb9eeede604db6ad526450ed21c0c  replaces 9a0c1a23cc0f9ed7b8631295d0cfc663
+app/ux.py  new 7bad52e28e64a2f67f07deb3cb1f429f  replaces dc74ccd0f32b00d8920e301c83f52a67
+app/mgmt.py  new 0ba5d3fa9c12e0380d593b3afb4be3b2  replaces 15ea24ca717a62e9bbf8ac96498cea71
+app/mis_dashboard_v2.html  new 2247939da104c53b428f7cdd49b4c761  replaces 0cf860f43fe0af1261476c7ea578a3fc
+app/mis_dashboard_classic.html  new 10713564b3e49730a75bfc7e6d039696  replaces 276608b76c2b05b42d596001197e5d51
+app/_tests/test_night.py  new 269b648bb9ed2ea1a95e3cd504703003  replaces 4822b7a07228bd8092382a9f2135b677
+app/_tests/test_cash_bank.py  new e02968b5ce54b7a882256e319deadc8f  replaces 2d3a9b8344cb604d4c09517b8ee8bb38
+app/_tests/test_telegram.py  new 2f08f07b6cc91319f0251ed1795bfbc7  replaces c0b0e54d88bf547bf3bc12dc375364da
+
+Unchanged and must stay: mis_dashboard.html ac1b49a7f9c88459246f99af685475f1 (original dashboard /)

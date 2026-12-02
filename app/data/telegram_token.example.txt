@@ -1,0 +1,3 @@
+# Paste the Telegram bot token from @BotFather on the first line of a file named telegram_token.txt
+# (no spaces). Or use SET TELEGRAM TOKEN.bat / http://127.0.0.1:8766/telegram-setup
+# Leave this example file as it is. Never commit a real token.

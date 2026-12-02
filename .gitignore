@@ -1,0 +1,28 @@
+# ---- Never commit client data or secrets ----
+app/data/*
+!app/data/README.txt
+!app/data/*.example.json
+!app/data/*.example.txt
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.*
+!.env.example
+app/_backup/
+app/tally_exports/
+app/models/
+app/_misc/
+
+# ---- Build / tooling noise ----
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.DS_Store
+.vscode/
+.idea/

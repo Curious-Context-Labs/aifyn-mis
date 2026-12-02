@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Cash flow detail · MIS Tool</title>
+<style>
+  :root{
+    --ink:#23211e;--soft:#6b675f;--line:#e4e1da;--bg:#f6f4f0;--card:#fff;
+    --teal:#2f6f66;--teal2:#e7f0ee;--bronze:#9c6b3b;--bronze2:#f3ebe1;
+    --green:#3f7d55;--red:#b14a3c;--amber:#b5832e;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+       background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 26px;
+         display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:20}
+  .brand{font-size:17px;font-weight:700}
+  .brand small{display:block;font-size:11px;font-weight:500;color:var(--soft)}
+  .spacer{flex:1}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 13px;font-size:12.5px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block}
+  .btn.primary{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+  input[type=text]{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;background:#fff;color:var(--ink);min-width:220px}
+  .wrap{padding:18px 26px;max-width:1200px;margin:0 auto}
+  .banner{border-radius:10px;padding:10px 14px;margin:0 0 14px;font-size:13px;display:none}
+  .banner.err{display:block;background:#f7e3df;color:#7a2418;border:1px solid #e6b5ab}
+  .banner.warn{display:block;background:#fbf3e2;color:#7a5a14;border:1px solid #ecd9a8}
+  .summary{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px;
+           display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+  .summary .lab{font-size:11px;color:var(--soft);text-transform:uppercase;letter-spacing:.5px}
+  .summary .val{font-size:22px;font-weight:700;margin-top:2px}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:15px 17px}
+  .toolbar{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;font-size:12.8px}
+  th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--soft);font-weight:600;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;cursor:pointer;white-space:nowrap}
+  th:hover{color:var(--ink)}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+  .muted{color:var(--soft)}
+  .narr{color:var(--soft);font-size:12px;max-width:320px}
+  .count{font-size:12px;color:var(--soft)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Cash flow detail<small id="scopeLabel">Loading&hellip;</small></div>
+  <div class="spacer"></div>
+  <a href="/" class="btn">&larr; Back to dashboard</a>
+</header>
+<div class="wrap">
+  <div class="banner" id="banner"></div>
+  <div class="summary" id="summary" style="display:none">
+    <div><div class="lab" id="headLabel">Head</div><div class="val" id="headTotal"></div></div>
+    <div><div class="lab">Transactions</div><div class="val" id="headCount"></div></div>
+  </div>
+  <div class="panel">
+    <div class="toolbar">
+      <input type="text" id="filterBox" placeholder="Filter by party or narration&hellip;" oninput="renderTable()">
+      <span class="spacer"></span>
+      <button class="btn" onclick="downloadCsv()">&#8681; Download CSV</button>
+    </div>
+    <div style="overflow:auto">
+      <table id="tbl">
+        <thead>
+          <tr>
+            <th onclick="sortBy('date')">Date</th>
+            <th onclick="sortBy('vtype')">Voucher type</th>
+            <th onclick="sortBy('vno')">Voucher #</th>
+            <th onclick="sortBy('party')">Party / ledger</th>
+            <th class="num" onclick="sortBy('amount')">Amount</th>
+            <th onclick="sortBy('narration')">Narration</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="count" id="shownCount" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<script>
+function fmt(n){
+  n=Math.round(n||0);const neg=n<0;n=Math.abs(n);let s;
+  if(n>=1e7)s=(n/1e7).toFixed(2)+" Cr";
+  else if(n>=1e5)s=(n/1e5).toFixed(2)+" L";
+  else s=n.toLocaleString('en-IN');
+  return (neg?"-":"")+"Rs."+s;
+}
+function fmtDate(s){
+  if(!s) return '';
+  const d=String(s).replace(/-/g,'');
+  if(d.length===8) return `${d.slice(6)}/${d.slice(4,6)}/${d.slice(0,4)}`;
+  return s;
+}
+
+let _rows=[];
+let _sortKey='date', _sortDir=1;
+
+async function load(){
+  const qs = location.search;
+  let d;
+  try{ d = await (await fetch('/api/cashflow-detail'+qs)).json(); }
+  catch(e){
+    document.getElementById('banner').className='banner err';
+    document.getElementById('banner').textContent='Cannot reach server. Open the MIS dashboard first.';
+    return;
+  }
+  if(!d || !d.rows){
+    document.getElementById('banner').className='banner err';
+    document.getElementById('banner').textContent='No detail found for this head — it may not have any transactions this period.';
+    return;
+  }
+  _rows = d.rows;
+  document.getElementById('scopeLabel').textContent = `${d.label} — ${d.side==='sources'?'Receipts':'Payments'}`;
+  document.getElementById('headLabel').textContent = `${d.label} (${d.side==='sources'?'Receipts':'Payments'})`;
+  document.getElementById('headTotal').textContent = fmt(d.total);
+  document.getElementById('headTotal').className = 'val ' + (d.side==='sources'?'pos':'neg');
+  document.getElementById('headCount').textContent = d.count;
+  document.getElementById('summary').style.display='flex';
+  if(!d.rows.length){
+    document.getElementById('banner').className='banner warn';
+    document.getElementById('banner').textContent='No transactions found for this head in the selected period.';
+  }
+  renderTable();
+}
+
+function sortBy(key){
+  if(_sortKey===key) _sortDir=-_sortDir; else { _sortKey=key; _sortDir=1; }
+  renderTable();
+}
+
+function renderTable(){
+  const filter=(document.getElementById('filterBox').value||'').toLowerCase();
+  let rows=_rows.filter(r=>!filter || (r.party||'').toLowerCase().includes(filter) || (r.narration||'').toLowerCase().includes(filter) || (r.vno||'').toLowerCase().includes(filter));
+  rows=rows.slice().sort((a,b)=>{
+    let av=a[_sortKey], bv=b[_sortKey];
+    if(_sortKey==='amount'){ av=av||0; bv=bv||0; }
+    else { av=(av||'').toString(); bv=(bv||'').toString(); }
+    return av<bv?-1*_sortDir:av>bv?1*_sortDir:0;
+  });
+  let h='';
+  rows.forEach(r=>{
+    h+=`<tr><td>${fmtDate(r.date)}</td><td>${r.vtype||''}</td><td>${r.vno||''}</td><td>${r.party||''}</td>`+
+       `<td class="num">${fmt(r.amount)}</td><td class="narr">${r.narration||''}</td></tr>`;
+  });
+  if(!rows.length) h='<tr><td class="muted" colspan="6">No matching transactions</td></tr>';
+  document.getElementById('tbody').innerHTML=h;
+  document.getElementById('shownCount').textContent = `Showing ${rows.length} of ${_rows.length} transaction(s)`;
+}
+
+function downloadCsv(){
+  const header=['Date','Voucher type','Voucher #','Party/Ledger','Amount','Narration'];
+  const lines=[header.join(',')];
+  _rows.forEach(r=>{
+    const cells=[fmtDate(r.date), r.vtype||'', r.vno||'', r.party||'', r.amount, (r.narration||'').replace(/"/g,'""')];
+    lines.push(cells.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(','));
+  });
+  const blob=new Blob([lines.join('\n')], {type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='cashflow_detail.csv';
+  a.click();
+}
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:">
+<meta name="referrer" content="no-referrer">
+<title>Owner settings · MIS Tool</title>
+<style>
+:root{--bg:#F6F5F1;--ink:#121417;--ink2:#3F444D;--mut:#626872;--line:#E5E2DA;--acc:#0E7C5A;--accs:#E3F1EB;--red:#B83A27;--reds:#FBEAE6;--amb:#8A5A00;--ambs:#FBF1DC}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:"Inter","Segoe UI Variable","Segoe UI",-apple-system,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit}button{cursor:pointer}
+.wrap{max-width:800px;margin:0 auto;padding:22px 24px 48px}
+.top{display:flex;align-items:center;gap:12px}
+.mark{width:32px;height:32px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px}
+.top a{color:var(--ink2);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:13px}
+.top a:first-of-type{margin-left:auto}
+h1{font-size:28px;letter-spacing:-.6px;margin:28px 0 6px;font-weight:700}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 20px;line-height:1.55}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin-bottom:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+label.f{display:block;font-size:12px;color:var(--mut);margin:6px 0 4px}
+input[type=password],input[type=text],input[type=number],select{min-width:200px;height:38px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff}
+input.wide{flex:1;min-width:260px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 15px;font-weight:600;font-size:13px;color:var(--ink)}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.btn:disabled{opacity:.45;cursor:default}
+.msg{font-size:13px;min-height:18px;margin-top:6px}.ok{color:var(--acc)}.bad{color:var(--red)}
+.pill{display:inline-block;font-size:11.5px;font-weight:650;border-radius:999px;padding:3px 10px}
+.pill.g{background:var(--accs);color:var(--acc)}.pill.a{background:var(--ambs);color:var(--amb)}.pill.r{background:var(--reds);color:var(--red)}
+.muted{color:var(--mut)}.small{font-size:12px}code{background:#F3F1EC;border-radius:6px;padding:1px 6px}
+.st{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;font-size:13.5px}.st span:nth-child(odd){color:var(--mut)}
+ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
+</style></head><body><div class="wrap">
+<div class="top"><div class="mark">MIS</div><b>MIS Tool</b><a href="/access">Access</a><a href="/telegram-setup">Telegram</a><a href="/v2">Dashboard</a><a href="/" class="classic" style="margin-left:0;font-size:12px;opacity:.7" title="The original dashboard (still available)">Classic dashboard</a></div>
+<h1>Owner settings</h1>
+<p class="sub">Settings kept only on this computer (<code>app\data\owner_settings.json</code>). Nothing here is sent anywhere, except the activity rows you choose to back up to your own Google Sheet.</p>
+
+<div class="card" id="c-lic"><h2>Licence</h2><div class="st" id="lic"><span>State</span><b>…</b></div>
+<p class="muted small">Switched by the owner from Telegram: <code>/licence off</code>, <code>/licence on</code> or <code>/licence until 2027-03-31</code>. When paused, the bot replies “service paused, contact administrator” and the dashboard shows a notice. No data is deleted.</p></div>
+
+<div class="card" id="c-owner"><h2>Remote admin (owner's Telegram)</h2>
+<p class="muted small" style="margin-top:0">Only this Telegram user id may run owner commands on the bot (add people, give or take companies, stop access, status, licence, remove company). To find your id, message <b>@userinfobot</b> on Telegram.</p>
+<label class="f" for="oid">Owner Telegram user id(s)</label>
+<div class="row"><input type="text" id="oid" class="wide" placeholder="e.g. 123456789" autocomplete="off"><input type="text" id="ocur" placeholder="current id (to change it)" autocomplete="off" style="display:none"><button class="btn pri" id="osave">Save</button></div>
+<div class="msg" id="omsg"></div>
+<p class="muted small">Owner commands: <code>/admin</code> <code>/people</code> <code>/colist</code> <code>/add Name | Role | 1,6</code> <code>/assign 3 1,6</code> <code>/unassign 3 6</code> <code>/remove 3</code> <code>/status</code> <code>/licence on|off|until YYYY-MM-DD</code> <code>/removecompany 6</code>. Every command is written to the activity log.</p></div>
+
+<div class="card" id="c-brief"><h2>Daily brief on Telegram</h2>
+<p class="muted small" style="margin-top:0">Each connected person gets one short message per company they may see: sales, purchases, collected, paid, debtors, creditors, cash, bank, loans and CC / OD (on its own line). Morning = yesterday's figures, evening = today's. Each person can change theirs with <code>/brief off</code>, <code>/brief morning</code>, <code>/brief evening</code>, <code>/brief both</code>.</p>
+<div class="row"><div><label class="f" for="bdef">For people who haven't chosen</label><select id="bdef"><option value="morning">Morning</option><option value="evening">Evening</option><option value="both">Both</option><option value="off">Off</option></select></div>
+<div><label class="f" for="bm">Morning time</label><input type="text" id="bm" style="min-width:90px;width:90px"></div>
+<div><label class="f" for="be">Evening time</label><input type="text" id="be" style="min-width:90px;width:90px"></div>
+<div><label class="f">&nbsp;</label><button class="btn pri" id="bsave">Save</button></div></div><div class="msg" id="bmsg"></div></div>
+
+<div class="card" id="c-log"><h2>Activity log</h2>
+<div class="row"><label for="ret">Keep on this computer for</label><input type="number" id="ret" min="90" step="30" style="min-width:90px;width:100px"> days <button class="btn pri" id="rsave">Save</button></div>
+<label class="row small" style="gap:8px"><input type="checkbox" id="names"> Hide people's names in the log (show only their note, e.g. “CFO”). Off by default: the log shows each person as on the People tab, e.g. “Asha Rao · CFO”. The owner always shows as “Owner”.</label>
+<div class="msg" id="rmsg"></div></div>
+
+<div class="card" id="c-sheet"><h2>Google Sheet backup</h2>
+<div class="st" id="sst"><span>Backup</span><b>…</b></div>
+<p class="muted small">Every activity row (date, time, person, company, channel, question, what was heard, answer, ok, time taken, feedback) is copied to your own Google Sheet through a small script you deploy yourself. Step-by-step guide and the script: <a href="/sheet-guide" target="_blank">open the guide</a>.</p>
+<label class="f" for="surl">Web app address (ends with /exec)</label><div class="row"><input type="password" id="surl" class="wide" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></div>
+<label class="f" for="ssec">Shared secret (the same text you put in the script)</label><div class="row"><input type="password" id="ssec" class="wide" placeholder="leave empty to keep the saved one" autocomplete="off" spellcheck="false"></div>
+<label class="row small" style="gap:8px"><input type="checkbox" id="sen"> Back up continuously</label>
+<div class="row"><button class="btn pri" id="ssave">Save</button><button class="btn" id="stest">Send test row</button><button class="btn" id="snow">Send pending rows now</button><button class="btn" id="sclear">Forget address and secret</button></div>
+<div class="msg" id="smsg"></div>
+<div class="row" style="margin-top:14px;border-top:1px solid var(--line,#E6E2DA);padding-top:12px"><button class="btn" id="srebuild">Rebuild Sheet from MIS log</button>
+<span class="muted small">Empties the Sheet's rows and sends every row from this computer again, newest on top, with today's names and answers. Needs the new script (version 2) – see the guide.</span></div>
+<div class="msg" id="srmsg"></div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const get=u=>fetch(u,{cache:"no-store"}).then(r=>r.json());
+const post=(a,d)=>fetch("/api/owner/"+a,{method:"POST",headers:{"Content-Type":"application/json","X-MIS":"1"},body:JSON.stringify(d||{})}).then(r=>r.json());
+function say(id,t,ok){$(id).innerHTML=`<span class="${ok?"ok":"bad"}">${esc(t)}</span>`}
+let S=null;
+async function load(){S=await get("/api/owner/settings");draw()}
+function draw(){const L=S.licence;
+  $("#lic").innerHTML=`<span>State</span><b><span class="pill ${L.active?"g":"r"}">${esc(L.active?"Active":"Paused")}</span> ${/until|ended/.test(L.text)?esc(L.text):""}</b>`+(L.changed_at?`<span>Last changed</span><b>${esc(L.changed_at.replace("T"," "))}</b>`:"");
+  if(document.activeElement!==$("#oid"))$("#oid").value=(S.owner_ids||[]).join(", ");
+  $("#ocur").style.display=(S.owner_ids||[]).length?"":"none";
+  $("#bdef").value=(S.brief||{}).default||"morning";$("#bm").value=(S.brief||{}).morning||"09:00";$("#be").value=(S.brief||{}).evening||"19:00";
+  $("#ret").value=S.retention_days;$("#names").checked=!!S.hide_names;
+  const b=S.sheet;const st=!b.url_set?["Not set up","a"]:!b.enabled?["Off","a"]:b.last_error&&b.state!=="up to date"?["Retrying","r"]:["On","g"];
+  $("#sst").innerHTML=`<span>Backup</span><b><span class="pill ${st[1]}">${st[0]}</span> ${b.enabled&&b.state?esc(b.state):""}</b>`+
+    `<span>Web app</span><b>${b.url_set?"saved":"–"}</b><span>Secret</span><b>${b.secret_set?"saved (hidden)":"–"}</b>`+
+    `<span>Rows waiting</span><b>${b.pending??"–"}</b>`+(b.last_ok?`<span>Last sent</span><b>${esc(b.last_ok.replace("T"," "))}</b>`:"")+
+    (b.last_error?`<span>Last problem</span><b class="muted">${esc(b.last_error)} ${esc((b.last_error_at||"").replace("T"," "))}</b>`:"");
+  $("#sen").checked=!!b.enabled}
+$("#osave").onclick=async()=>{const r=await post("owner",{ids:$("#oid").value,current:$("#ocur").value});say("#omsg",r.message||r.error,r.ok);$("#ocur").value="";if(r.settings){S=r.settings;draw()}};
+$("#bsave").onclick=async()=>{const r=await post("brief",{default:$("#bdef").value,morning:$("#bm").value.trim(),evening:$("#be").value.trim()});say("#bmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
+$("#rsave").onclick=async()=>{const r=await post("retention",{days:+$("#ret").value});say("#rmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
+$("#names").onchange=async()=>{const r=await post("names",{on:$("#names").checked});say("#rmsg",r.ok?"Saved.":r.error,r.ok)};
+$("#ssave").onclick=async()=>{const r=await post("sheet",{url:$("#surl").value.trim(),secret:$("#ssec").value.trim(),enabled:$("#sen").checked});
+  say("#smsg",r.message||r.error,r.ok);if(r.ok){$("#surl").value="";$("#ssec").value=""}if(r.settings){S=r.settings;draw()}};
+$("#stest").onclick=async()=>{$("#stest").disabled=true;try{const r=await post("sheet-test");say("#smsg",r.ok?"Test row sent – check your Sheet.":"Test failed: "+(r.message||r.error),r.ok)}finally{$("#stest").disabled=false;load()}};
+$("#srebuild").onclick=async()=>{
+  if(!confirm("Rebuild the Google Sheet?\n\nAll rows in the Sheet's 'MIS activity' tab will be removed and every row from this computer's activity log sent again (newest on top, current names and answers).\n\nUse this once after updating the script."))return;
+  say("#srmsg","Rebuilding… this can take a minute.",true);
+  let r=await post("sheet-rebuild",{confirm:true});
+  if(!r.ok&&r.need_force&&confirm(r.error+"\n\nRebuild anyway?"))r=await post("sheet-rebuild",{confirm:true,force:true});
+  say("#srmsg",r.message||r.error,r.ok);load()};
+$("#snow").onclick=async()=>{const r=await post("sheet-sync");say("#smsg",r.message||r.error,r.ok);load()};
+$("#sclear").onclick=async()=>{if(!confirm("Forget the web app address and secret? The backup stops (rows stay on this computer)."))return;const r=await post("sheet",{clear:true});say("#smsg",r.message,r.ok);if(r.settings){S=r.settings;draw()}};
+load();setInterval(()=>{if(document.activeElement&&document.activeElement.tagName==="INPUT")return;load()},15000);
+</script></body></html>

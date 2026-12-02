@@ -1,0 +1,22 @@
+{
+  "owner_ids": [],
+  "licence": {
+    "state": "ok",
+    "until": "",
+    "changed_at": ""
+  },
+  "sheet": {
+    "url": "",
+    "secret": "",
+    "enabled": false,
+    "last_ok": ""
+  },
+  "retention_days": 90,
+  "brief": {
+    "default": "evening",
+    "morning": "09:00",
+    "evening": "19:00"
+  },
+  "hide_names": false,
+  "log_names": true
+}

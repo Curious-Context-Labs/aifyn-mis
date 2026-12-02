@@ -1,0 +1,12 @@
+# MIS Tool — Python dependencies
+# Core app (dashboard, Tally sync, Q&A, access codes): Python 3.10+ standard library only.
+# Tested on the owner's PC with Python 3.14.6.
+#
+# Optional extras (install only if needed):
+faster-whisper>=1.0.0    # Telegram voice notes and the dashboard microphone (offline)
+matplotlib>=3.8.0        # Chart images in Telegram replies
+# faster-whisper also installs numpy, av (PyAV) and huggingface_hub.
+#
+# Test-only, not required to run the tool:
+# openpyxl          # used only by the old _misc import script, which is not in this package
+# playwright        # optional browser checks in a couple of tests

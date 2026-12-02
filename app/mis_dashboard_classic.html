@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIS Tool · Classic</title>
+<style>
+:root{
+  --bg:#FAF9F6; --paper:#FFFFFF; --ink:#16181D; --ink2:#3B3F47; --mut:#6E727A; --dim:#A3A6AC; --rule:#E4E2DC; --rule2:#EFEDE8;
+  --pri:#0B5D3B; --pri2:#E7F0EB; --hi:#C9871F; --pos:#2F7D52; --neg:#B03A3A; --g1:#C8CBD0; --g2:#DADCDF;
+  --font:"Inter","Segoe UI","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{font-family:var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;font-size:14px}
+button{font-family:inherit}
+.wrap{max-width:1360px;margin:0 auto;padding:28px 40px 60px}
+.cap{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.num{font-variant-numeric:tabular-nums}
+/* header */
+.head{display:flex;align-items:flex-end;gap:24px;padding-bottom:18px;border-bottom:2px solid var(--ink)}
+.head .t{margin-right:auto}
+.head h1{font-size:28px;font-weight:600;letter-spacing:-.4px;margin:6px 0 0}
+.head .meta{font-size:12.5px;color:var(--mut);margin-top:6px}
+.ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.sel{border:1px solid var(--rule);background:var(--paper);padding:8px 10px;border-radius:6px;font:inherit;color:var(--ink);max-width:280px}
+.search{display:flex;align-items:center;gap:10px;border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:8px 12px;min-width:300px;color:var(--mut);cursor:text}
+.search:hover{border-color:var(--ink2)}
+.kbd{font-size:11px;border:1px solid var(--rule);border-radius:4px;padding:1px 6px;color:var(--mut);margin-left:auto}
+.ibtn{border:1px solid var(--rule);background:var(--paper);border-radius:6px;padding:8px 10px;cursor:pointer;color:var(--ink2)}
+.sync{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px;cursor:pointer}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--dim)} .dot.ok{background:var(--pos)} .dot.busy{background:var(--hi)} .dot.err{background:var(--neg)}
+/* period tabs */
+.ptabs{display:flex;align-items:center;gap:22px;padding:12px 0 0;flex-wrap:wrap}
+.ptab{background:none;border:0;padding:6px 0;color:var(--mut);cursor:pointer;font-size:13px;border-bottom:2px solid transparent}
+.ptab:hover{color:var(--ink)} .ptab.on{color:var(--ink);border-bottom-color:var(--pri);font-weight:600}
+.ptabs input,.ptabs select{border:1px solid var(--rule);background:var(--paper);border-radius:5px;padding:5px 8px;font:inherit;font-size:12.5px;color:var(--ink2)}
+.plbl{margin-left:auto;font-size:12.5px;color:var(--mut)}
+/* summary strip */
+.strip{display:grid;grid-template-columns:repeat(6,1fr);margin:28px 0 8px;background:var(--paper);border:1px solid var(--rule);border-radius:4px}
+.k{padding:18px 20px 14px;border-left:1px solid var(--rule2);cursor:pointer;position:relative;transition:background .15s}
+.k:first-child{border-left:0} .k:hover{background:#FCFBF8}
+.k .v{font-size:30px;font-weight:600;letter-spacing:-.6px;margin:10px 0 6px;line-height:1}
+.k .d{font-size:12px;color:var(--mut);min-height:16px}
+.k svg{display:block;width:100%;height:30px;margin-top:10px}
+.up{color:var(--pos);font-weight:600} .down{color:var(--neg);font-weight:600}
+/* sections */
+.sec{margin-top:40px}
+.sec .lab{display:flex;align-items:baseline;gap:10px}
+.sec .lab .n{color:var(--pri);font-weight:700}
+.sec h2{font-size:21px;font-weight:600;letter-spacing:-.2px;margin:8px 0 6px;line-height:1.35;max-width:1100px}
+.sec .sub{font-size:12.5px;color:var(--mut);margin-bottom:16px}
+.sec .body{background:var(--paper);border:1px solid var(--rule);border-radius:4px;padding:22px 24px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:40px} .cols3{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:36px}
+.mtabs{display:flex;gap:18px;margin-bottom:10px}
+.mtab{background:none;border:0;padding:4px 0;font-size:12.5px;color:var(--mut);cursor:pointer;border-bottom:2px solid transparent}
+.mtab.on{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+.chart{width:100%;height:280px} .chart svg{width:100%;height:100%;overflow:visible}
+.src{font-size:11px;color:var(--dim);margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600;text-align:left;padding:8px 6px;border-bottom:1px solid var(--ink)}
+td{padding:8px 6px;border-bottom:1px solid var(--rule2)} .r{text-align:right;font-variant-numeric:tabular-nums}
+tr.click{cursor:pointer} tr.click:hover td{background:#F6F5F1}
+td .s{display:block;font-size:11.5px;color:var(--mut);margin-top:2px}
+.hb{display:grid;grid-template-columns:minmax(120px,1fr) 2fr 90px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule2);font-size:13px;cursor:pointer}
+.hb .bar{height:12px;background:var(--rule2)} .hb .bar i{display:block;height:100%;background:var(--pri)}
+.hb .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.age{display:flex;height:10px;margin:6px 0 4px} .age i{display:block;height:100%}
+.agel{display:flex;gap:14px;font-size:11.5px;color:var(--mut);flex-wrap:wrap;margin-bottom:12px}
+.agel b{color:var(--ink2);font-weight:600}
+.tot{display:flex;align-items:baseline;gap:10px;margin-bottom:4px} .tot .v{font-size:24px;font-weight:600}
+.note{font-size:12px;color:var(--mut);margin-top:12px;line-height:1.5}
+.bs td:first-child{color:var(--ink2)}
+.ck{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--rule2);font-size:12.5px} .ck:last-child{border:0}
+.ck .i{width:16px;font-weight:700} .ok{color:var(--pos)} .bad{color:var(--hi)}
+.btn{border:1px solid var(--ink);background:var(--paper);color:var(--ink);padding:7px 12px;border-radius:4px;cursor:pointer;font-size:12.5px}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.link{color:var(--pri);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.foot{margin-top:40px;padding-top:12px;border-top:1px solid var(--rule);font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between}
+/* overlays */
+.veil{position:fixed;inset:0;background:rgba(22,24,29,.28);z-index:60;display:none;align-items:flex-start;justify-content:center;padding:7vh 16px}
+.veil.on{display:flex}
+.modal{width:min(1080px,100%);max-height:86vh;overflow:auto;background:var(--paper);border-radius:6px;padding:26px 30px;box-shadow:0 20px 60px rgba(0,0,0,.18)}
+.mh{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px} .mh h3{margin:6px 0 0;font-size:20px;font-weight:600}
+.x{margin-left:auto;border:0;background:none;font-size:20px;color:var(--mut);cursor:pointer}
+.cmd{width:min(820px,100%);background:var(--paper);border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.18);overflow:hidden}
+.cmd .in{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--rule)}
+.cmd input{flex:1;border:0;outline:0;font:inherit;font-size:18px;color:var(--ink);background:transparent}
+.cmd .b{max-height:68vh;overflow:auto;padding:16px 20px}
+.sugs{display:flex;flex-wrap:wrap;gap:8px}
+.sug{font-size:12.5px;padding:6px 10px;border:1px solid var(--rule);border-radius:4px;cursor:pointer;color:var(--ink2);background:var(--bg)}
+.sug:hover{border-color:var(--ink2)}
+.ans{border-bottom:1px solid var(--rule);padding:4px 0 18px;margin-bottom:16px}
+.ans .q{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);display:flex}
+.ans .h{font-size:18px;line-height:1.45;margin:6px 0 8px;font-weight:500} .ans .h b{color:var(--pri);font-weight:700}
+.ans .g{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.mini{height:170px}
+.tip{position:fixed;z-index:80;pointer-events:none;background:var(--paper);border:1px solid var(--rule);padding:8px 10px;font-size:12px;box-shadow:0 6px 20px rgba(0,0,0,.08);opacity:0;min-width:140px}
+.tip div{display:flex;justify-content:space-between;gap:12px}
+.toast{position:fixed;right:20px;bottom:20px;background:var(--ink);color:#fff;padding:10px 14px;border-radius:4px;font-size:13px;display:none;z-index:90}
+.pager{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px;font-size:12px;color:var(--mut)}
+.empty{padding:60px;text-align:center;color:var(--mut)}
+.prog{height:4px;background:var(--rule2);margin:12px 0} .prog i{display:block;height:100%;background:var(--pri)}
+@media(max-width:1100px){.strip{grid-template-columns:repeat(3,1fr)}.cols,.cols3{grid-template-columns:1fr}.search{min-width:0}.wrap{padding:20px}}
+/* print: consulting deck pages */
+@media print{
+  @page{size:A4 landscape;margin:12mm 14mm}
+  body{background:#fff;font-size:11px} .wrap{max-width:none;padding:0}
+  .ctl,.ptabs button,.ptabs input,.ptabs select,.mtabs,.veil,.toast,.noprint{display:none!important}
+  .strip{margin-top:12px} .k{padding:10px 12px} .k .v{font-size:22px}
+  .sec{break-inside:avoid;margin-top:18px} .sec.pb{break-before:page}
+  .sec .body{border:0;padding:0} .sec h2{font-size:16px} .chart{height:210px}
+  .foot{position:fixed;bottom:0;left:0;right:0}
+}
+.thu{display:block;font-weight:400;font-size:.86em;opacity:.8;white-space:nowrap;text-transform:none;letter-spacing:0}
+</style>
+</head>
+<body>
+<div class="tip" id="tip"></div>
+<div class="wrap">
+  <div class="head">
+    <div class="t"><div class="cap">MIS Tool · Management information</div><h1 id="coName">—</h1><div class="meta" id="meta"></div></div>
+    <div class="ctl">
+      <select class="sel" id="coSel" title="Company"></select>
+      <div class="search" id="askBtn"><span>⌕</span><span>Ask a question, e.g. “December sales”</span><span class="kbd">Ctrl K</span></div>
+      <span class="sync" id="syncPill"><span class="dot" id="syncDot"></span><span id="syncTxt">…</span></span>
+      <button class="ibtn" onclick="window.print()" title="Print / save as PDF">Print</button>
+    </div>
+  </div>
+  <div class="ptabs">
+    <button class="ptab" data-p="thism">This month</button><button class="ptab" data-p="lastm">Last month</button>
+    <button class="ptab" data-p="q">This quarter</button><button class="ptab on" data-p="fy">This FY</button><button class="ptab" data-p="lfy">Last FY</button>
+    <select id="mSel" title="Pick a month"><option value="">Month…</option></select>
+    <span><input type="date" id="dFrom"> – <input type="date" id="dTo"></span>
+    <span class="plbl" id="perLbl"></span>
+  </div>
+  <div id="main"><div class="empty">Loading…</div></div>
+  <div class="foot"><span>Source: Tally (read-only local sync) · all data stays on this computer</span><span id="footDb"></span></div>
+</div>
+<div class="veil" id="cmdVeil"><div class="cmd"><div class="in"><span style="color:var(--mut)">⌕</span><input id="cmdIn" placeholder="Ask about your business (English / Hinglish)…" autocomplete="off"><span class="kbd">Esc</span></div><div class="b" id="cmdBody"></div></div></div>
+<div class="veil" id="mVeil"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const URLP=new URLSearchParams(location.search);const NOANIM=URLP.has("static");
+const S={c:"",from:"",to:"",preset:"fy",meta:null,data:null,metric:"sales"};
+const C={pri:"#0B5D3B",hi:"#C9871F",pos:"#2F7D52",neg:"#B03A3A",g1:"#C8CBD0",g2:"#DADCDF",ink:"#16181D",mut:"#6E727A",dim:"#A3A6AC",rule:"#EFEDE8"};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function inr(n){n=+n||0;const a=Math.abs(n),s=n<0?"-":"";/* units in words: crore / lakh (never Cr - reads as credit - or L / K) */if(a>=1e7)return s+"₹"+(a/1e7).toFixed(2)+" crore";if(a>=1e5)return s+"₹"+(a/1e5).toFixed(1)+" lakh";return s+"₹"+Math.round(a).toLocaleString("en-IN")}
+function sh(n){return inr(n)}   /* short form now = same words; table columns get one unit in the heading (unifyTables) */
+/* ONE unit per tile / table column / chart (the owner, 22 Nov): crore if the largest figure is >= 1 crore, lakh if >= 1 lakh,
+   else plain ₹ with Indian grouping. The unit is written once in the heading / axis / column title, never the short Cr / L / K forms. */
+function unitOf(vals){const m=Math.max(0,...(vals||[]).map(v=>Math.abs(+v||0)));return m>=1e7?{d:1e7,w:"crore",h:"₹ crore"}:m>=1e5?{d:1e5,w:"lakh",h:"₹ lakh"}:{d:1,w:"",h:"₹"}}
+function num(v,U,dp){v=+v||0;const s=v<0?"−":"",a=Math.abs(v)/U.d;if(U.d===1)return s+Math.round(a).toLocaleString("en-IN");const p=dp??2;
+  return s+(a>0&&a<Math.pow(10,-p)?a.toFixed(4):a.toLocaleString("en-IN",{minimumFractionDigits:p,maximumFractionDigits:p}))}
+const uH=U=>U.d===1?"":` (${U.h})`;
+/* amount text written by inr() -> rupees (for tables built from text) */
+function parseAmt(t){const m=/^([−-]?)₹\s?([\d,]+(?:\.\d+)?)(?:\s?(crore|lakh))?(?:\s(debit|credit))?$/.exec(String(t).trim());if(!m)return null;
+  const v=parseFloat(m[2].replace(/,/g,""))*(m[3]==="crore"?1e7:m[3]==="lakh"?1e5:1);return{v:m[1]?-v:v,dc:m[4]||""}}
+/* tables: every column of amounts gets one unit, shown once in the column title */
+function unifyTables(root){(root||document).querySelectorAll("table").forEach(tb=>{if(tb.dataset.u===String(tb.rows.length))return;tb.dataset.u=String(tb.rows.length);
+  const hr=tb.tHead&&tb.tHead.rows[0];if(!hr)return;const body=[...tb.tBodies].flatMap(b=>[...b.rows]);if(!body.length)return;
+  [...hr.cells].forEach((th,ci)=>{if(th.colSpan>1)return;const tgt=c=>c.children.length===0?c:(c.children.length===1&&/^(B|STRONG|SPAN)$/.test(c.firstElementChild.tagName)&&!c.firstElementChild.children.length&&c.firstElementChild.textContent.trim()===c.textContent.trim()?c.firstElementChild:null);
+    const cells=body.map(r=>r.cells[ci]).filter(c=>c&&c.textContent.trim()&&!/^[–—-]$/.test(c.textContent.trim()));if(!cells.length||cells.some(c=>!tgt(c)))return;
+    const P=cells.map(c=>parseAmt(c.textContent));if(P.some(p=>!p))return;const U=unitOf(P.map(p=>p.v));if(U.d===1)return;
+    cells.forEach((c,i)=>{tgt(c).textContent=num(P[i].v,U)+(P[i].dc?" "+P[i].dc:"");c.title=c.title||inr(P[i].v,2)});
+    if(!th.dataset.u){th.dataset.u=1;th.insertAdjacentHTML("beforeend",`<span class="thu"> (${U.h})</span>`)}})})}
+if(window.MutationObserver){let _ut=0;new MutationObserver(()=>{clearTimeout(_ut);_ut=setTimeout(()=>unifyTables(),60)}).observe(document.documentElement,{childList:true,subtree:true})}
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const pd=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const fd=s=>s?pd(s).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}):"";
+const md=s=>s.replace(/\*([^*]+)\*/g,"<b>$1</b>");
+const pct=(a,b)=>b?((a-b)/Math.abs(b)*100):null;
+async function api(p,o){const r=await fetch(p+(p.includes("?")?"&":"?")+"c="+encodeURIComponent(S.c),o);return r.json()}
+function toast(t){const e=$("#toast");e.innerHTML=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",3500)}
+/* ---------- svg kit ---------- */
+const NS="http://www.w3.org/2000/svg";
+function svg(el,w,h){el.innerHTML="";const s=document.createElementNS(NS,"svg");s.setAttribute("viewBox",`0 0 ${w} ${h}`);el.appendChild(s);return s}
+function nd(p,t,a,x){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(x!=null)e.textContent=x;p.appendChild(e);return e}
+const tip=$("#tip");function showTip(e,h){tip.innerHTML=h;tip.style.opacity=1;tip.style.left=Math.min(innerWidth-200,e.clientX+12)+"px";tip.style.top=(e.clientY+12)+"px"}function hideTip(){tip.style.opacity=0}
+function spark(el,data){const w=200,h=30;const s=svg(el,w,h);s.setAttribute("preserveAspectRatio","none");if(data.length<2)return;const mx=Math.max(...data),mn=Math.min(...data),r=(mx-mn)||1;
+  const pts=data.map((v,i)=>[i*w/(data.length-1),h-3-(v-mn)/r*(h-6)]);nd(s,"polyline",{points:pts.map(p=>p.join(",")).join(" "),fill:"none",stroke:C.g1,"stroke-width":1.5,"vector-effect":"non-scaling-stroke"});
+  const l=pts[pts.length-1];nd(s,"circle",{cx:l[0],cy:l[1],r:2.5,fill:C.pri})}
+/* single-series column chart with direct labels; highlighted months in accent, others grey */
+function columns(el,labels,vals,opt={}){const W=el.clientWidth||900,H=el.clientHeight||280,pl=8,pr=8,pt=22,pb=26;const s=svg(el,W,H);
+  const mx=Math.max(0,...vals),mn=Math.min(0,...vals),rg=(mx-mn)||1;const Y=v=>pt+(mx-v)/rg*(H-pt-pb);const gw=(W-pl-pr)/Math.max(1,labels.length),bw=Math.min(44,gw*.62);
+  nd(s,"line",{x1:pl,x2:W-pr,y1:Y(0),y2:Y(0),stroke:C.ink,"stroke-width":1});
+  const many=labels.length>14;
+  labels.forEach((l,i)=>{const v=vals[i]||0,x=pl+gw*i+(gw-bw)/2,y=Math.min(Y(0),Y(v)),h=Math.max(1,Math.abs(Y(v)-Y(0)));const on=!opt.hl||opt.hl.includes(l);
+    const r=nd(s,"rect",{x,y,width:bw,height:h,fill:v<0?C.neg:on?(opt.color||C.pri):C.g2,style:"cursor:pointer"});
+    if(!many||on||v===mx)nd(s,"text",{x:x+bw/2,y:v>=0?y-6:y+h+12,"text-anchor":"middle","font-size":10.5,fill:on?C.ink:C.mut,"font-weight":on?600:400},v?sh(v):"");
+    nd(s,"text",{x:x+bw/2,y:H-8,"text-anchor":"middle","font-size":10.5,fill:on?C.ink:C.mut},l);
+    r.addEventListener("mousemove",e=>showTip(e,`<b>${esc(l)}</b><div><span>${esc(opt.name||"")}</span><span>${inr(v)}</span></div>`));r.addEventListener("mouseleave",hideTip);
+    if(opt.click)r.addEventListener("click",()=>opt.click(i))});}
+function grouped(el,labels,series,opt={}){const W=el.clientWidth||600,H=el.clientHeight||200,pl=6,pr=6,pt=18,pb=24;const s=svg(el,W,H);
+  const all=series.flatMap(x=>x.data);const mx=Math.max(0,...all),mn=Math.min(0,...all),rg=(mx-mn)||1;const Y=v=>pt+(mx-v)/rg*(H-pt-pb);
+  const gw=(W-pl-pr)/Math.max(1,labels.length),bw=Math.min(30,gw*.7/series.length);nd(s,"line",{x1:pl,x2:W-pr,y1:Y(0),y2:Y(0),stroke:C.ink});
+  const cols=[C.pri,C.g1,C.hi];
+  labels.forEach((l,i)=>{series.forEach((se,j)=>{const v=se.data[i]||0,x=pl+gw*i+(gw-bw*series.length)/2+j*bw,y=Math.min(Y(0),Y(v)),h=Math.max(1,Math.abs(Y(v)-Y(0)));
+    const hl=!opt.hl||!opt.hl.length||opt.hl.includes(l);nd(s,"rect",{x:x+1,y,width:bw-2,height:h,fill:v<0?C.neg:series.length>1?cols[j]:(hl?C.pri:C.g2)});
+    if(labels.length<=8&&v)nd(s,"text",{x:x+bw/2,y:v>=0?y-4:y+h+11,"text-anchor":"middle","font-size":10,fill:C.ink2||C.ink},sh(v))});
+    nd(s,"text",{x:pl+gw*i+gw/2,y:H-7,"text-anchor":"middle","font-size":10,fill:C.mut},l)});}
+/* flat waterfall */
+function waterfall(el,rows){const W=el.clientWidth||900,H=el.clientHeight||280,pl=8,pr=8,pt=24,pb=56;const s=svg(el,W,H);
+  let run=0;const b=rows.map(r=>{if(r.kind==="total"){run=r.value;return{...r,a:0,b:r.value}}const a=run;run+=r.value;return{...r,a,b:run}});
+  const vals=b.flatMap(x=>[x.a,x.b]);const mx=Math.max(0,...vals),mn=Math.min(0,...vals),rg=(mx-mn)||1;const Y=v=>pt+(mx-v)/rg*(H-pt-pb);
+  const gw=(W-pl-pr)/b.length,bw=Math.min(64,gw*.6);nd(s,"line",{x1:pl,x2:W-pr,y1:Y(0),y2:Y(0),stroke:C.ink});
+  b.forEach((x,i)=>{const X=pl+gw*i+(gw-bw)/2,y=Y(Math.max(x.a,x.b)),h=Math.max(1.5,Math.abs(Y(x.a)-Y(x.b)));
+    const f=x.kind==="total"?C.ink:x.value>=0?C.pos:C.neg;const r=nd(s,"rect",{x:X,y,width:bw,height:h,fill:f,opacity:x.kind==="total"?1:.85,style:"cursor:pointer"});
+    if(i<b.length-1)nd(s,"line",{x1:X+bw,x2:X+gw,y1:Y(x.b),y2:Y(x.b),stroke:C.dim,"stroke-dasharray":"2 2"});
+    nd(s,"text",{x:X+bw/2,y:y-6,"text-anchor":"middle","font-size":11,fill:C.ink,"font-weight":600},(x.kind!=="total"&&x.value>0?"+":"")+sh(x.value));
+    const lab=(x.short||x.label).split(" ");nd(s,"text",{x:X+bw/2,y:H-pb+16,"text-anchor":"middle","font-size":10.5,fill:C.mut},lab.slice(0,2).join(" "));if(lab.length>2)nd(s,"text",{x:X+bw/2,y:H-pb+29,"text-anchor":"middle","font-size":10.5,fill:C.mut},lab.slice(2).join(" "));
+    r.addEventListener("mousemove",e=>showTip(e,`<b>${esc(x.label)}</b>${x.inflow!=null?`<div><span>In</span><span>${inr(x.inflow)}</span></div><div><span>Out</span><span>${inr(x.outflow)}</span></div>`:""}<div><span>${x.kind==="total"?"Balance":"Net"}</span><span>${inr(x.value)}</span></div>`));r.addEventListener("mouseleave",hideTip);if(x.onclick)r.addEventListener("click",x.onclick)});}
+/* ---------- periods ---------- */
+function setPreset(p){const t=pd(S.meta.today),fy=pd(S.meta.fy_start);let a,b=t;
+  if(p==="thism")a=new Date(t.getFullYear(),t.getMonth(),1);else if(p==="lastm"){a=new Date(t.getFullYear(),t.getMonth()-1,1);b=new Date(t.getFullYear(),t.getMonth(),0)}
+  else if(p==="q"){const k=Math.floor(((t.getMonth()+9)%12)/3);a=new Date(fy.getFullYear(),3+3*k,1)}else if(p==="fy")a=fy;else if(p==="lfy"){a=new Date(fy.getFullYear()-1,3,1);b=new Date(fy.getFullYear(),2,31)}
+  S.preset=p;S.from=iso(a);S.to=iso(b);syncUI();load()}
+function setMonth(ym){const y=Math.floor(ym/100),m=ym%100,t=pd(S.meta.today);let e=new Date(y,m,0);S.preset="m"+ym;S.from=iso(new Date(y,m-1,1));S.to=iso(e>t?t:e);syncUI();load()}
+function syncUI(){$$(".ptab").forEach(b=>b.classList.toggle("on",b.dataset.p===S.preset));$("#dFrom").value=S.from;$("#dTo").value=S.to;$("#mSel").value=S.preset.startsWith("m")?S.preset.slice(1):"";$("#perLbl").textContent=fd(S.from)+" – "+fd(S.to)}
+$$(".ptab").forEach(b=>b.onclick=()=>setPreset(b.dataset.p));
+$("#mSel").onchange=e=>e.target.value&&setMonth(+e.target.value);
+["#dFrom","#dTo"].forEach(i=>$(i).onchange=()=>{if($("#dFrom").value&&$("#dTo").value){S.from=$("#dFrom").value;S.to=$("#dTo").value;S.preset="custom";syncUI();load()}});
+function buildMonths(){const el=$("#mSel");el.innerHTML='<option value="">Month…</option>';if(!S.meta.data_from)return;let d=pd(S.meta.data_from);d=new Date(d.getFullYear(),d.getMonth(),1);const t=pd(S.meta.today),o=[];
+  while(d<=t){o.unshift(d.getFullYear()*100+d.getMonth()+1);d=new Date(d.getFullYear(),d.getMonth()+1,1)}el.innerHTML+=o.map(ym=>`<option value="${ym}">${new Date(Math.floor(ym/100),ym%100-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"})}</option>`).join("")}
+/* ---------- sync ---------- */
+function ago(s){if(!s)return"never";const d=(Date.now()-new Date(s).getTime())/1e3;if(d<90)return"just now";if(d<3600)return Math.round(d/60)+" min ago";if(d<86400)return Math.round(d/3600)+" h ago";return fd(s.slice(0,10))}
+async function pollSync(){try{const r=await fetch("/api/sync/status").then(r=>r.json()),st=r.sync,last=(r.companies||[]).map(c=>c.last_sync).filter(Boolean).sort().pop();
+  $("#syncDot").className="dot "+(st.running?"busy":(!r.tally_reachable||st.error)?"err":"ok");
+  $("#syncTxt").textContent=st.running?`Syncing ${st.done}/${st.total||"…"}`:(r.tally_reachable?"Tally live · ":"Tally closed · ")+"synced "+ago(last);
+  if(S._run&&!st.running){toast("Sync finished – figures refreshed");boot(true)}S._run=st.running;if($("#syncM"))syncModal(r)}catch(e){}}
+setInterval(pollSync,4000);
+$("#syncPill").onclick=async()=>{openModal('<div id="syncM"></div>');syncModal(await fetch("/api/sync/status").then(r=>r.json()))};
+function syncModal(r){const st=r.sync,el=$("#syncM");if(!el)return;el.innerHTML=`<div class="mh"><div><div class="cap">Data</div><h3>Tally sync</h3></div><button class="x" onclick="closeModal()">✕</button></div>
+  <div>${r.tally_reachable?'<span class="ok">●</span> Tally is reachable on this PC':'<span class="bad">●</span> Tally is not reachable – open Tally with the company loaded'}</div><div class="note">${esc(st.detail||"")} ${st.error?"<br>"+esc(st.error):""}</div>
+  <div class="prog"><i style="width:${st.running&&st.total?Math.round(st.done/st.total*100):0}%"></i></div>
+  <button class="btn pri" onclick="startSync('auto')">Sync now</button> <button class="btn" onclick="startSync('deep')">Deep check (deleted entries)</button> <button class="btn" onclick="startSync('full')">Re-pull everything</button>
+  <p class="note">Read-only: the MIS only reads from Tally. Auto-sync every ${S.meta.auto_sync_minutes||"–"} min while this window is open.</p>
+  <table><tr><th>Company</th><th>Last sync</th><th class="r">Vouchers</th><th class="r">Lines</th><th class="r">Ledgers</th></tr>${S.meta.companies.map(c=>`<tr><td>${esc(c.short)}</td><td>${ago(c.last_sync)}</td><td class="r">${c.stats.vouchers.toLocaleString("en-IN")}</td><td class="r">${c.stats.entries.toLocaleString("en-IN")}</td><td class="r">${c.stats.ledgers}</td></tr>`).join("")}</table>
+  <br><table><tr><th>Time</th><th>Step</th><th>Detail</th><th class="r">ms</th><th class="r">KB</th><th class="r">Vouchers</th></tr>${(r.log||[]).map(l=>`<tr><td>${esc(l.ts.replace("T"," "))}</td><td>${esc(l.kind)}</td><td>${esc(l.detail)}</td><td class="r">${l.ms||""}</td><td class="r">${l.bytes?Math.round(l.bytes/1024):""}</td><td class="r">${l.vouchers||""}</td></tr>`).join("")}</table>`}
+async function startSync(k){const r=await fetch("/api/sync/start?kind="+k,{method:"POST"}).then(r=>r.json());toast(r.started?"Sync started":esc(r.reason||"A sync is already running"));pollSync()}
+function openModal(h){$("#modal").innerHTML=h;$("#mVeil").classList.add("on")}function closeModal(){$("#mVeil").classList.remove("on")}
+$("#mVeil").onclick=e=>{if(e.target.id==="mVeil")closeModal()};
+/* ---------- load ---------- */
+async function boot(keep){S.meta=await fetch("/api/meta").then(r=>r.json());const cos=S.meta.companies,sel=$("#coSel");
+  if(!keep){sel.innerHTML=(cos.length>1?'<option value="all">All companies (combined)</option>':"")+cos.map(c=>`<option value="${c.id}">${esc(c.short)}</option>`).join("");S.c=localStorage.getItem("mis-co")||(cos[0]?String(cos[0].id):"");if(![...sel.options].some(o=>o.value===S.c))S.c=sel.options[0]?.value||"";sel.value=S.c}
+  sel.onchange=()=>{S.c=sel.value;localStorage.setItem("mis-co",S.c);load()};
+  $("#footDb").textContent=`${S.meta.db.vouchers.toLocaleString("en-IN")} vouchers · ${S.meta.db.entries.toLocaleString("en-IN")} ledger lines · ${S.meta.db.db_mb} MB local database`;
+  if(!cos.length){$("#main").innerHTML='<div class="empty"><h2>No data yet</h2><p>Open Tally with your company, then sync.</p><button class="btn pri" onclick="startSync(\'auto\')">Sync from Tally</button></div>';return}
+  buildMonths();if(!keep){S._deep=true;const m=URLP.get("month");m?setMonth(+m):setPreset(URLP.get("p")||"fy")}else load();pollSync()}
+async function load(){const id=(S._q=(S._q||0)+1);const d=await api(`/api/overview?from=${S.from}&to=${S.to}`);if(id!==S._q)return;if(d.error){$("#main").innerHTML=`<div class="empty">${esc(d.error)}</div>`;return}S.data=d;render();
+  if(S._deep){S._deep=false;if(URLP.get("ask"))setTimeout(()=>{openCmd();URLP.getAll("ask").reverse().reduce((p,q)=>p.then(()=>ask(q)),Promise.resolve())},50);if(URLP.get("drill"))setTimeout(()=>drill(URLP.get("drill")),50);if(URLP.get("list"))setTimeout(()=>openList(URLP.get("list")),50)}}
+function dl(cur,prev,inv,lbl){if(!prev&&!cur)return"–";if(!prev)return"new vs "+lbl;const p=pct(cur,prev);const good=inv?cur<prev:cur>prev;
+  if((cur<0)!==(prev<0)||Math.abs(p)>999)return `<span class="${good?"up":"down"}">${cur>prev?"▲":"▼"}</span> from ${inr(prev)} ${lbl}`;return `<span class="${good?"up":"down"}">${p>=0?"▲":"▼"} ${Math.abs(p).toFixed(0)}%</span> vs ${lbl}`}
+function plabel(){const p=S.preset;return p==="fy"?"this FY":p==="lfy"?"last FY":p==="thism"?"this month":p==="lastm"?"last month":p==="q"?"this quarter":p.startsWith("m")?pd(S.from).toLocaleDateString("en-GB",{month:"long",year:"numeric"}):"the period"}
+function render(){const d=S.data,K=d.kpi,P=d.positions,M=d.monthly,B=d.bridge,AR=d.aging.receivables,AP=d.aging.payables;
+  $("#coName").textContent=$("#coSel").selectedOptions[0]?.text||"";
+  $("#meta").textContent=`${fd(S.from)} – ${fd(S.to)} · balances as on ${fd(d.period.asof)} · latest Tally entry ${fd(d.last_entry)}`;
+  const pv=(S.preset==="fy"||S.preset==="lfy")?"same period last year":"previous period";const PL=plabel();
+  const ser=k=>M.map(m=>m[k]).slice(-12);
+  const ks=[["Cash & bank",P.cash_bank.total,P.cash_bank.items.some(i=>i.bal<0)?'<span class="down">an account is overdrawn</span>':`${P.cash_bank.items.length} accounts`,ser("closing_cash"),"cash"],
+    ["Who owes us",P.receivables.total,`${P.receivables.count} customers`,null,"receivables"],
+    ["Whom we owe",P.payables.total,`${P.payables.count} suppliers`,null,"payables"],
+    ["Sales",K.sales[0],dl(K.sales[0],K.sales[1],false,pv),ser("sales"),"sales"],
+    ["Collections",K.collections[0],dl(K.collections[0],K.collections[1],false,pv),ser("collections"),"collections"],
+    ["Net profit",K.profit[0],"before stock change · "+dl(K.profit[0],K.profit[1],false,pv),ser("profit_before_stock"),"profit"]];
+  // ---- action titles (computed) ----
+  const inP=M.filter(m=>m.ym>=+S.from.slice(0,7).replace("-","")&&m.ym<=+S.to.slice(0,7).replace("-",""));
+  const best=inP.slice().sort((a,b)=>b.sales-a.sales)[0];const ps=pct(K.sales[0],K.sales[1]);
+  const t1=`Sales of ${inr(K.sales[0])} ${PL}${ps!=null&&Math.abs(ps)<999?`, ${ps>=0?"up":"down"} ${Math.abs(ps).toFixed(0)}% on the ${pv}`:""}`+(best&&inP.length>1&&best.sales>0?`; ${pd(best.ym.toString().replace(/(\d{4})(\d\d)/,"$1-$2-01")).toLocaleDateString("en-GB",{month:"long"})} was the strongest month (${inr(best.sales)})`:"")+(K.expenses[0]?`; expenses ${inr(K.expenses[0])}`:"");
+  const net=B.net_change,sec=B.sections,op=(sec.Operating||{}).net||0,fi=(sec.Financing||{}).net||0,iv=(sec.Investing||{}).net||0;
+  const t2=`Cash ${net>=0?"rose":"fell"} by ${inr(Math.abs(net))} ${PL} to ${inr(B.closing)}: operations ${op>=0?"generated":"used"} ${inr(Math.abs(op))}`+(Math.abs(fi)>1?`, financing ${fi>=0?"added":"took"} ${inr(Math.abs(fi))}`:"")+(Math.abs(iv)>1?`, investing ${iv>=0?"added":"used"} ${inr(Math.abs(iv))}`:"");
+  const o90=AR.buckets["91-180"]+AR.buckets["180+"],top=P.receivables.items[0];
+  const t3=`Customers owe ${inr(P.receivables.total)}; ${inr(o90)} (${P.receivables.total?Math.round(o90/P.receivables.total*100):0}%) is over 90 days`+(top?` – largest is ${top.name.split(" ").slice(0,3).join(" ")} at ${inr(top.bal)}`:"")+`. We owe suppliers ${inr(P.payables.total)}.`;
+  const eg=d.top_expense_groups,et=eg.reduce((a,g)=>a+g.amount,0),e1=eg[0];
+  const t4=e1?`${e1.group} is the largest cost head at ${inr(e1.amount)} (${Math.round(e1.amount/et*100)}% of ${inr(et)} expenses)`+(d.top_customers[0]?`; top customer ${d.top_customers[0].label.split(" ").slice(0,3).join(" ")} billed ${d.top_customers[0].fmt}`:""):"No expenses booked in this period";
+  const checks=S.meta.checks,bad=checks.filter(c=>!c.ok);
+  const t5=`Net working position ${inr(d.net_working)}; ${bad.length?bad.length+" data point"+(bad.length>1?"s":"")+" to review in Tally":"all data checks passed"}`;
+  const sh2=(n,lab,title,sub)=>`<div class="lab"><span class="cap n">${n}</span><span class="cap">${lab}</span></div><h2>${esc(title)}</h2>${sub?`<div class="sub">${sub}</div>`:""}`;
+  const ageCols=["#2F7D52","#8FB59E","#C8CBD0","#C9871F","#B03A3A"];
+  const ageBar=b=>{const t=Object.values(b).reduce((a,c)=>a+c,0)||1;return `<div class="age">${Object.values(b).map((v,i)=>`<i style="width:${v/t*100}%;background:${ageCols[i]}"></i>`).join("")}</div><div class="agel">${Object.keys(b).map((k,i)=>`<span><i style="display:inline-block;width:8px;height:8px;background:${ageCols[i]}"></i> ${k} days <b>${sh(b[k])}</b></span>`).join("")}</div>`};
+  const ptab=(items,ag)=>`<table><tr><th>Party</th><th class="r">Over 90 days</th><th class="r">Balance</th></tr>${items.map(x=>{const p=ag.parties.find(p=>p.id===x.id);return `<tr class="click" data-id="${x.id}"><td>${esc(x.name)}</td><td class="r" style="color:${p&&p.over_90>0.5?C.neg:C.mut}">${p&&p.over_90>0.5?inr(p.over_90):"–"}</td><td class="r"><b>${inr(x.bal)}</b></td></tr>`}).join("")||'<tr><td colspan=3 class="note">None</td></tr>'}</table>`;
+  const hbars=(rows,key)=>{const mx=Math.max(1,...rows.map(r=>Math.abs(r.value)));return rows.map(r=>`<div class="hb" ${r.id?`data-id="${r.id}"`:`onclick="drill('${key}')"`}><span class="nm" title="${esc(r.label)}">${esc(r.label)}</span><span class="bar"><i style="width:${Math.abs(r.value)/mx*100}%;${r.value<0?"background:"+C.neg:""}"></i></span><span class="r">${inr(r.value)}</span></div>`).join("")||'<div class="note">Nothing in this period.</div>'};
+  const bsRows=[["Cash & bank",P.cash_bank.total,"cash_bank"],["Bank OD / CC used",-P.od.total,"od"],["Receivables",P.receivables.total,"receivables"],["Advances from customers",-P.customer_advances.total,"customer_advances"],["Payables",-P.payables.total,"payables"],["Advances to suppliers",P.supplier_advances.total,"supplier_advances"],["Loans taken",-P.loans_taken.total,"loans_taken"],["Loans & advances given",P.loans_advances_given.total,"loans_advances_given"],...(P.fixed_deposits&&P.fixed_deposits.total>=0.5?[["Fixed deposits (separate from cash)",P.fixed_deposits.total,"fixed_deposits"]]:[]),["GST / TDS (– = credit due)",-P.taxes.total,"taxes"],["Fixed assets",P.fixed_assets.total,"fixed_assets"]];
+  $("#main").innerHTML=`
+  <div class="strip">${ks.map((k,i)=>`<div class="k" data-drill="${k[4]}"><div class="cap">${k[0]}</div><div class="v num">${inr(k[1])}</div><div class="d">${k[2]}</div>${k[3]?`<svg data-i="${i}"></svg>`:'<svg></svg>'}</div>`).join("")}</div>
+  <div class="sec">${sh2("01","Performance",t1,"Monthly, from Tally vouchers. Selected period in green; click a column to focus on that month.")}<div class="body">
+    <div class="mtabs">${[["sales","Sales"],["expenses","Expenses"],["collections","Collections"],["purchases","Purchases"],["profit_before_stock","Profit (before stock)"]].map(([k,l])=>`<button class="mtab ${S.metric===k?"on":""}" data-m="${k}">${l}</button>`).join("")}</div>
+    <div class="chart" id="cols"></div><div class="src">Sales net of returns, excluding GST. Expenses = direct + indirect. Collections = money received from customers into bank/cash.</div></div></div>
+  <div class="sec">${sh2("02","Cash",t2,`Cash & bank bridge, ${fd(B.from)} – ${fd(B.to)}. Green = money in, red = money out. ${Math.abs(B.difference)<1?"Reconciles to the bank and cash ledgers.":"Unreconciled difference "+inr(B.difference)}`)}<div class="body"><div class="chart" id="wf" style="height:300px"></div>
+    <div class="src">Click a bar for the ledgers behind it. In ${inr(B.total_in)} · out ${inr(B.total_out)}. Bank-to-cash transfers are excluded.</div></div></div>
+  <div class="sec">${sh2("03","Working capital",t3,`Balances as on ${fd(d.period.asof)}. Customers who paid in advance and suppliers holding our advances are shown separately, not netted.`)}<div class="body cols">
+    <div><div class="cap">Who owes us</div><div class="tot"><span class="v num">${inr(P.receivables.total)}</span><span class="note" style="margin:0">${P.receivables.count} customers</span></div>${ageBar(AR.buckets)}${ptab(P.receivables.items,AR)}
+      <div class="note">Advances received from customers: <b>${inr(P.customer_advances.total)}</b> (${P.customer_advances.count}) · <span class="link" onclick="openList('customer_advances')">view</span> · <span class="link" onclick="openList('receivables')">all receivables</span></div></div>
+    <div><div class="cap">Whom we owe</div><div class="tot"><span class="v num">${inr(P.payables.total)}</span><span class="note" style="margin:0">${P.payables.count} suppliers</span></div>${ageBar(AP.buckets)}${ptab(P.payables.items,AP)}
+      <div class="note">Advances paid to suppliers: <b>${inr(P.supplier_advances.total)}</b> (${P.supplier_advances.count}) · <span class="link" onclick="openList('supplier_advances')">view</span> · <span class="link" onclick="openList('payables')">all payables</span></div></div></div></div>
+  <div class="sec">${sh2("04","Costs & customers",t4,"")}<div class="body cols"><div><div class="cap" style="margin-bottom:8px">Expenses by Tally group</div>${hbars(eg.map(g=>({label:g.group,value:g.amount})),"expenses")}</div>
+    <div><div class="cap" style="margin-bottom:8px">Top customers by billing (incl. GST)</div>${hbars(d.top_customers.map(c=>({label:c.label,value:c.value,id:c.id})),"sales")}</div></div></div>
+  <div class="sec">${sh2("05","Position & data quality",t5,"")}<div class="body cols"><div><table class="bs"><tr><th>Item</th><th class="r">As on ${fd(d.period.asof)}</th></tr>${bsRows.map(([l,v,k])=>`<tr class="click" onclick="openList('${k}')"><td>${l}</td><td class="r" style="color:${v<0?C.neg:C.ink}">${inr(v)}</td></tr>`).join("")}<tr><td><b>Net working position</b><span class="s">cash − OD + receivables − payables ± advances</span></td><td class="r"><b>${inr(d.net_working)}</b></td></tr></table></div>
+    <div>${checks.map(c=>`<div class="ck"><span class="i ${c.ok?"ok":"bad"}">${c.ok?"✓":"!"}</span><div><div>${esc(c.check)}</div><div class="note" style="margin:2px 0 0">${esc(c.detail)}</div></div></div>`).join("")}</div></div></div>`;
+  $$(".strip svg[data-i]").forEach(e=>spark(e,ks[+e.dataset.i][3]));
+  $$(".k").forEach(e=>e.onclick=()=>drill(e.dataset.drill));
+  $$(".mtab").forEach(b=>b.onclick=()=>{S.metric=b.dataset.m;render()});
+  const hl=inP.map(m=>m.label);columns($("#cols"),M.map(m=>m.label),M.map(m=>m[S.metric]),{hl,name:S.metric,click:i=>setMonth(M[i].ym)});
+  const SN={"Collections from customers":"Collections","Cash sales & other receipts":"Other receipts","Payments to suppliers":"Suppliers","Direct purchases & expenses":"Direct expenses","Operating expenses (salary, rent, etc.)":"Operating expenses","Taxes paid (GST / TDS etc.)":"Taxes","Advances & deposits (net)":"Advances","Other operating items (net)":"Other operating","Fixed assets bought / sold":"Fixed assets","Investments made / redeemed":"Investments","Loans taken / repaid (net)":"Loans","Capital introduced / drawings":"Capital"};
+  const w=[{label:"Opening cash & bank",short:"Opening",value:B.opening,kind:"total"}];Object.entries(B.sections).forEach(([s,v])=>v.lines.forEach(l=>w.push({label:`${s}: ${l.line}`,short:SN[l.line]||l.line,value:l.net,inflow:l.inflow,outflow:l.outflow,onclick:()=>bridgeDetail(l.line)})));w.push({label:"Closing cash & bank",short:"Closing",value:B.closing,kind:"total"});
+  waterfall($("#wf"),w);
+  $$("[data-id]").forEach(e=>{if(e.dataset.id)e.onclick=()=>openLedger(+e.dataset.id)});}
+/* ---------- drill / lists / ledger ---------- */
+const DN={sales:"Sales",expenses:"Expenses",collections:"Collections from customers",purchases:"Purchases",profit:"Profit (before stock)",cash:"Cash in and out"};
+async function drill(k){if(["receivables","payables"].includes(k))return openList(k);const m=k==="cash"?"cash_out":k;openModal('<div class="empty">Loading…</div>');
+  const r=await api(`/api/drill?metric=${m}&from=${S.from}&to=${S.to}`);let r2=k==="cash"?await api(`/api/drill?metric=cash_in&from=${S.from}&to=${S.to}`):null;const tot=r.series.reduce((a,x)=>a+x.value,0);
+  openModal(`<div class="mh"><div><div class="cap">Drill-down · ${fd(r.from)} – ${fd(r.to)}</div><h3>${DN[k]||k}: ${k==="cash"?"out "+inr(tot)+", in "+inr(r2.series.reduce((a,x)=>a+x.value,0)):inr(tot)}</h3></div><button class="x" onclick="closeModal()">✕</button></div>
+   <div class="cap">By month – click a column to focus the dashboard</div><div class="chart" id="dc" style="height:230px;margin:8px 0 18px"></div>
+   <div class="cols"><div><div class="cap">${k==="sales"?"Top customers (billing incl. GST)":k==="purchases"?"Top suppliers (billing incl. GST)":k==="profit"?"P&L summary":k==="cash"?"Largest payments":"Top ledgers"}</div><table>${r.top.map(x=>`<tr class="${x.id?"click":""}" data-id="${x.id||""}"><td>${esc(x.label)}${x.sub?`<span class="s">${esc(x.sub)}</span>`:""}</td><td class="r">${inr(x.value)}</td></tr>`).join("")}</table></div>
+   <div><div class="cap">${k==="cash"?"Largest receipts":r.groups.length?(k==="sales"||k==="purchases"?"By ledger":"By Tally group"):""}</div><table>${(k==="cash"?r2.top:r.groups).map(x=>`<tr class="${x.id?"click":""}" data-id="${x.id||""}"><td>${esc(x.label)}</td><td class="r">${inr(x.value)}</td></tr>`).join("")}</table></div></div>`);
+  if(k==="cash")grouped($("#dc"),r.series.map(x=>x.label),[{name:"Out",data:r.series.map(x=>x.value)},{name:"In",data:r2.series.map(x=>x.value)}]);
+  else columns($("#dc"),r.series.map(x=>x.label),r.series.map(x=>x.value),{name:DN[k],click:i=>{closeModal();setMonth(r.series[i].ym)}});
+  $$("#modal tr.click").forEach(t=>t.onclick=()=>openLedger(+t.dataset.id))}
+function bridgeDetail(line){const b=S.data.bridge,rows=b.top.filter(x=>x.line===line);openModal(`<div class="mh"><div><div class="cap">Cash bridge · ${fd(b.from)} – ${fd(b.to)}</div><h3>${esc(line)}</h3></div><button class="x" onclick="closeModal()">✕</button></div>
+  <table><tr><th>Ledger</th><th>Group</th><th class="r">Money in</th><th class="r">Money out</th><th class="r">Net</th></tr>${rows.map(x=>`<tr class="click" data-id="${x.id}"><td>${esc(x.name)}</td><td>${esc(x.group||"")}</td><td class="r">${inr(x.inflow)}</td><td class="r">${inr(x.outflow)}</td><td class="r"><b>${inr(x.net)}</b></td></tr>`).join("")}</table><div class="note">Largest items shown.</div>`);$$("#modal tr.click").forEach(t=>t.onclick=()=>openLedger(+t.dataset.id))}
+const LN={receivables:"Who owes us – customers with debit balances",payables:"Whom we owe – suppliers with credit balances",customer_advances:"Advances received from customers",supplier_advances:"Advances paid to suppliers",cash_bank:"Cash & bank",fixed_deposits:"Fixed deposits (FDs / FDRs) – beside cash & bank, not inside it",od:"Bank OD / CC",loans_taken:"Loans taken",loans_advances_given:"Loans & advances given",taxes:"Duties & taxes (+ payable / − credit)",fixed_assets:"Fixed assets",investments:"Investments",capital:"Capital & reserves"};
+async function openList(kind,off=0,q=""){const r=await api(`/api/list?kind=${kind}&asof=${S.data.period.asof}&offset=${off}&limit=50&q=${encodeURIComponent(q)}`);const ag=["receivables","payables"].includes(kind);
+  openModal(`<div class="mh"><div><div class="cap">As on ${fd(r.asof)} · ${r.count} ledgers</div><h3>${LN[kind]||kind}: ${inr(r.total)}</h3></div><button class="x" onclick="closeModal()">✕</button></div>
+  <input id="lq" placeholder="Filter by name…" value="${esc(q)}" class="sel" style="margin-bottom:10px;width:260px">
+  <table><tr><th>Party / ledger</th><th>Tally group</th>${ag?'<th class="r">0-30</th><th class="r">31-60</th><th class="r">61-90</th><th class="r">91-180</th><th class="r">180+</th>':""}<th class="r">Balance</th></tr>
+  ${r.items.map(x=>`<tr class="click" data-id="${x.id}"><td>${esc(x.name)}</td><td>${esc(x.group||"")}</td>${ag?["0-30","31-60","61-90","91-180","180+"].map(k=>`<td class="r">${x.aging&&x.aging[k]>0.5?sh(x.aging[k]):""}</td>`).join(""):""}<td class="r"><b>${inr(x.bal)}</b></td></tr>`).join("")}</table>
+  <div class="pager">${off>0?'<button class="btn" id="pv">← Prev</button>':""}<span>${r.count?off+1:0}–${Math.min(off+50,r.count)} of ${r.count}</span>${off+50<r.count?'<button class="btn" id="nx">Next →</button>':""}</div>`);
+  $$("#modal tr.click").forEach(t=>t.onclick=()=>openLedger(+t.dataset.id));const lq=$("#lq");lq.onchange=()=>openList(kind,0,lq.value);$("#pv")&&($("#pv").onclick=()=>openList(kind,off-50,q));$("#nx")&&($("#nx").onclick=()=>openList(kind,off+50,q))}
+async function openLedger(id,off=0){const r=await fetch(`/api/ledger?id=${id}&from=${S.from}&to=${S.to}&offset=${off}&limit=100`).then(r=>r.json());let b=r.opening;const dc=v=>inr(Math.abs(v))+(v>=0?" debit":" credit");
+  openModal(`<div class="mh"><div><div class="cap">Ledger · ${esc(r.ledger.parent||"")}</div><h3>${esc(r.ledger.name)}</h3></div><button class="x" onclick="closeModal()">✕</button></div>
+  <div class="cols3" style="margin-bottom:12px"><div><div class="cap">Opening ${fd(S.from)}</div><div class="tot"><span class="v num">${dc(r.opening)}</span></div></div><div><div class="cap">Debits / credits in period</div><div class="tot"><span class="v num">${sh(r.debit)} / ${sh(r.credit)}</span></div></div><div><div class="cap">Closing ${fd(S.to)}</div><div class="tot"><span class="v num">${dc(r.closing)}</span></div></div></div>
+  <table><tr><th>Date</th><th>Voucher</th><th>Against</th><th class="r">Debit</th><th class="r">Credit</th>${off===0?'<th class="r">Balance</th>':""}</tr>${r.rows.map(x=>{b+=x.amt;return `<tr><td>${fd(x.date)}</td><td>${esc(x.type)} ${esc(x.no)}</td><td><span class="s" style="margin:0">${esc((x.other||"").slice(0,70))}</span></td><td class="r">${x.amt>0?inr(x.amt):""}</td><td class="r">${x.amt<0?inr(-x.amt):""}</td>${off===0?`<td class="r">${dc(b)}</td>`:""}</tr>`}).join("")}</table>
+  <div class="pager">${off>0?'<button class="btn" id="pv">← Prev</button>':""}<span>${r.count?off+1:0}–${Math.min(off+100,r.count)} of ${r.count} entries</span>${off+100<r.count?'<button class="btn" id="nx">Next →</button>':""}</div>`);$("#pv")&&($("#pv").onclick=()=>openLedger(id,off-100));$("#nx")&&($("#nx").onclick=()=>openLedger(id,off+100))}
+/* ---------- question bar ---------- */
+const hist=[];function openCmd(){$("#cmdVeil").classList.add("on");$("#cmdIn").focus();if(!hist.length)rc()}function closeCmd(){$("#cmdVeil").classList.remove("on")}
+$("#askBtn").onclick=openCmd;$("#cmdVeil").onclick=e=>{if(e.target.id==="cmdVeil")closeCmd()};
+document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openCmd()}if(e.key==="Escape"){closeCmd();closeModal()}});
+$("#cmdIn").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.value.trim()){ask(e.target.value.trim());e.target.value=""}});
+function rc(loading){const b=$("#cmdBody");b.innerHTML=(loading?'<div class="note">Working…</div>':"")+hist.map((h,i)=>card(h,i)).join("")+`<div class="cap" style="margin:4px 0 10px">Try asking</div><div class="sugs">${(S.meta?.suggestions||[]).map(s=>`<span class="sug">${esc(s)}</span>`).join("")}</div>`;
+  $$(".sug").forEach(s=>s.onclick=()=>{const t=s.textContent;if(t.includes("<")){$("#cmdIn").value=t.replace(/<[^>]+>/,"").trim()+" ";$("#cmdIn").focus();return}ask(t)});
+  hist.forEach((h,i)=>{const el=document.getElementById("mc"+i),c=h.r.chart;if(!el||!c||!c.labels||!c.labels.length)return;
+    if(c.type==="waterfall")waterfall(el,c.labels.map((l,j)=>({label:l,short:l.replace(/\(.*\)/,"").split(" ").slice(0,2).join(" "),value:c.series[0].data[j],kind:j===0||j===c.labels.length-1?"total":""})));
+    else if(c.series.length>1)grouped(el,c.labels,c.series);else columns(el,c.labels,c.series[0].data,{hl:c.highlight,name:c.series[0].name})});
+  $$(".ans tr.click").forEach(t=>t.onclick=()=>{closeCmd();openLedger(+t.dataset.id)})}
+function card(h,i){const r=h.r;if(!r.ok)return `<div class="ans"><div class="q">${esc(h.q)}</div><div class="h">${esc(r.headline||r.error||"")}</div></div>`;const rows=(r.rows||[]).slice(0,10);
+  return `<div class="ans"><div class="q"><span>${esc(h.q)}</span><span style="margin-left:auto">${r.ms!=null?r.ms+" ms":""}</span></div><div class="h">${md(esc(r.headline))}</div>
+  ${rows.length||r.chart?`<div class="g"><div>${r.rows_title?`<div class="cap" style="margin-bottom:4px">${esc(r.rows_title)}</div>`:""}<table>${rows.map(x=>`<tr class="${x.id?"click":""}" data-id="${x.id||""}"><td>${esc(x.label)}${x.sub?`<span class="s">${esc(x.sub)}</span>`:""}</td><td class="r">${esc(x.fmt||"")}</td></tr>`).join("")}</table></div><div>${r.chart&&r.chart.labels&&r.chart.labels.length?`<div class="chart mini" id="mc${i}"></div>`:""}${r.groups?`<div class="cap" style="margin-top:10px">By Tally group</div><table>${r.groups.slice(0,6).map(g=>`<tr><td>${esc(g.label)}</td><td class="r">${esc(g.fmt)}</td></tr>`).join("")}</table>`:""}</div></div>`:""}
+  ${r.note?`<div class="note">${md(esc(r.note))}</div>`:""}${(r.followups||[]).length?`<div class="sugs" style="margin-top:10px">${r.followups.map(f=>`<span class="sug">${esc(f)}</span>`).join("")}</div>`:""}</div>`}
+async function ask(q){rc(true);const r=await api(`/api/ask?q=${encodeURIComponent(q)}`);hist.unshift({q,r});if(hist.length>12)hist.pop();rc()}
+window.addEventListener("resize",()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>S.data&&render(),200)});
+boot();
+</script>
+</body>
+</html>

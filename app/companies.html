@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'">
+<title>Companies · MIS Tool</title>
+<!-- MIS Tool v3 · Companies page: fetch each Tally company one by one (read-only) -->
+<style>
+:root{--bg:#F6F5F1;--ink:#121417;--ink2:#3F444D;--mut:#626872;--line:#E5E2DA;--card:#fff;--acc:#0E7C5A;--accs:#E3F1EB;--red:#B83A27;--reds:#FBEAE6;--amb:#8A5A00;--ambs:#FBF1DC}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:"Inter","Segoe UI Variable","Segoe UI",-apple-system,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1080px;margin:0 auto;padding:22px 32px 40px}
+.top{display:flex;align-items:center;gap:12px}
+.mark{width:32px;height:32px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px}
+.top a{margin-left:auto;color:var(--ink2);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:13px}
+h1{font-size:30px;letter-spacing:-.6px;margin:30px 0 6px;font-weight:700}
+.sub{color:var(--mut);margin:0 0 22px;max-width:760px;line-height:1.5}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 16px;font-weight:600;font-size:13px;color:var(--ink)}
+.btn:hover{border-color:#cfcabf}.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.status{display:flex;gap:8px;align-items:center;color:var(--ink2);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--acc)}.dot.off{background:#A3A7AE}.dot.run{background:#E0A100;animation:p 1s infinite}@keyframes p{50%{opacity:.35}}
+.list{display:flex;flex-direction:column;gap:12px}
+.co{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px 20px;display:grid;grid-template-columns:1fr auto;gap:8px 18px;align-items:center}
+.co h3{margin:0;font-size:17px;letter-spacing:-.2px}.co .full{color:var(--mut);font-size:12px;margin-top:3px;word-break:break-word}
+.meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--ink2);font-size:13px;margin-top:8px}.meta b{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;font-weight:650;border-radius:999px;padding:3px 9px;margin-left:8px;vertical-align:2px}
+.tag.ok{background:var(--accs);color:var(--acc)}.tag.new{background:var(--ambs);color:var(--amb)}.tag.off{background:#EEE;color:#666}.tag.run{background:#FFF3C4;color:#7a5b00}
+.acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.err{background:var(--reds);color:var(--red);border-radius:14px;padding:12px 16px;margin-bottom:14px;display:none}
+.log{margin-top:22px;color:var(--mut);font-size:12px;line-height:1.6}
+.rm{grid-column:1/-1;border-top:1px dashed var(--line);padding-top:12px;margin-top:4px;font-size:13px;line-height:1.55;color:var(--ink2)}
+.rm input{width:100%;max-width:560px;height:36px;border:1px solid var(--line);border-radius:10px;padding:0 10px;margin:6px 0 10px;font:inherit}
+.btn.dng{color:var(--red)}.btn.dngf{background:var(--red);color:#fff;border-color:var(--red)}
+.note{margin-top:26px;color:var(--mut);font-size:12.5px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
+</style></head><body><div class="wrap">
+<div class="top"><div class="mark">M</div><b>MIS Tool</b><a href="/v2">← Back to dashboard</a><a href="/" class="classic" style="margin-left:0;font-size:12px;opacity:.7" title="The original dashboard (still available)">Classic dashboard</a></div>
+<h1>Companies in Tally</h1>
+<p class="sub">Every company open in Tally right now is listed below. Click <b>Fetch</b> on a company to copy its books into the MIS, one company at a time. Tally is only read, never changed. You don't need to switch companies inside Tally.</p>
+<div class="err" id="err"></div>
+<div class="bar">
+  <button class="btn pri" id="all">Fetch all, one by one</button>
+  <button class="btn" id="refresh">Refresh list</button>
+  <span class="status"><span class="dot" id="dot"></span><span id="st">Checking Tally…</span></span>
+</div>
+<div class="list" id="list"></div>
+<div class="log" id="log"></div>
+<div class="note">The first fetch of a company copies all its months (a big company can take several minutes; you can keep working in Tally). After that, <b>Update</b> copies only new or changed entries, and the MIS does this by itself every 15 minutes for every company it already has. A company that is closed in Tally keeps its last copied figures.</div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let RM=null,RMV="";
+const fmtN=n=>Number(n||0).toLocaleString("en-IN");
+const ymd=v=>{v=String(v||"");return v.length===8?new Date(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6)).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):""};
+const when=s=>s?new Date(s).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"never";
+let D=null;
+async function load(){
+  if(RM!==null)return;          // keep the remove box steady while it is open
+  try{const r=await fetch("/api/tally/companies",{cache:"no-store"});D=await r.json();render()}catch(e){showErr("Could not reach the MIS program. Is the black MIS window still open?")}
+}
+function showErr(t){const e=$("#err");e.style.display=t?"block":"none";e.textContent=t||""}
+function render(){
+  const s=D.sync||{},q=D.queue||[];const run=s.running;
+  showErr(D.error?D.error+". Open Tally (F1 > Settings > Connectivity: TallyPrime acts as Server/Both, port 9000).":"");
+  $("#dot").className="dot"+(run?" run":D.error?" off":"");
+  $("#st").textContent=run?`Fetching ${s.target||s.company||""}: ${s.detail||""}${s.total?` (${s.done}/${s.total})`:""}${q.length?` · ${q.length} waiting`:""}`
+     :(D.error?"Tally offline":`Tally connected · ${D.companies.filter(c=>c.open_in_tally).length} compan${D.companies.filter(c=>c.open_in_tally).length===1?"y":"ies"} open`);
+  const waiting=new Set(q.flatMap(x=>x.companies));
+  $("#all").disabled=!!D.error||!D.companies.some(c=>c.open_in_tally);
+  $("#list").innerHTML=D.companies.map((c,i)=>{
+    const busy=run&&(s.target||"").split(", ").includes(c.name), wait=waiting.has(c.name);
+    const tag=c.excluded?'<span class="tag off">removed – not synced</span>':busy?'<span class="tag run">fetching…</span>':wait?'<span class="tag run">waiting its turn</span>':!c.open_in_tally?'<span class="tag off">not open in Tally</span>':c.full_synced?'<span class="tag ok">in MIS</span>':'<span class="tag new">not fetched yet</span>';
+    const rm=RM===i?`<div class="rm"><b>Remove ${esc(c.short)} from the MIS?</b> Only the MIS copy is deleted (entries, ledgers, stock, item lines). <b>Tally is not touched.</b> A backup of the MIS database is made first, and the company is taken off every person's access list.
+        <div>Type the company name exactly as in Tally to confirm: <b>${esc(c.name)}</b></div><input type="text" id="rmname" autocomplete="off" value="${esc(RMV)}">
+        <div class="acts" style="justify-content:flex-start"><button class="btn dngf" data-rm="stop" data-i="${i}">Remove and stop syncing</button><button class="btn dng" data-rm="data" data-i="${i}">Remove data only</button><button class="btn" data-rm="cancel">Cancel</button></div>
+        <div class="muted" style="font-size:12px;margin-top:6px">“Remove data only”: the company comes back at the next automatic sync if it is open in Tally. “Stop syncing”: it stays out until you click Fetch on it here again.</div></div>`:"";
+    return `<div class="co"><div><h3>${esc(c.short)}${tag}</h3><div class="full">Tally name: ${esc(c.name)}</div>
+      <div class="meta"><span>Entries in MIS: <b>${fmtN(c.vouchers)}</b></span><span>Last fetched: <b>${esc(when(c.last_sync))}</b></span>${c.tally_last_voucher?`<span>Last entry in Tally: <b>${esc(ymd(c.tally_last_voucher))}</b></span>`:""}</div></div>
+      <div class="acts">${c.open_in_tally?`<button class="btn ${c.full_synced?"":"pri"}" data-i="${i}" data-k="${c.full_synced?"auto":"full"}" ${busy||wait?"disabled":""}>${c.full_synced?"Update":"Fetch"}</button>
+        ${c.full_synced?`<button class="btn" data-i="${i}" data-k="full" ${busy||wait?"disabled":""} title="Copy every month again">Fetch again (full)</button>`:""}`:""}
+        ${c.id&&c.vouchers?`<a class="btn" style="text-decoration:none" href="/v2?c=${c.id}">Open in dashboard</a>`:""}
+        ${c.id?`<button class="btn dng" data-rmopen="${i}" ${busy||wait?"disabled":""}>Remove company</button>`:""}</div>${rm}</div>`}).join("")||'<div class="co"><div>No company found. Open Tally with your companies loaded, then click Refresh list.</div></div>';
+}
+async function start(kind,names){
+  const u="/api/sync/start?kind="+kind+names.map(n=>"&company="+encodeURIComponent(n)).join("");
+  const r=await (await fetch(u,{method:"POST"})).json();
+  if(!r.started&&!r.queued)showErr(r.reason||"Could not start");
+  $("#log").textContent=r.queued?`Added to the queue: ${names.join(", ")}`:r.started?`Started: ${names.join(", ")}`:"";
+  load();
+}
+$("#list").addEventListener("input",e=>{if(e.target.id==="rmname")RMV=e.target.value});
+$("#list").onclick=async e=>{const o=e.target.closest("button[data-rmopen]");if(o){RM=+o.dataset.rmopen;RMV="";render();$("#rmname").focus();return}
+  const x=e.target.closest("button[data-rm]");
+  if(x){if(x.dataset.rm==="cancel"){RM=null;RMV="";return load()}
+    const c=D.companies[+x.dataset.i];
+    if(RMV.trim()!==c.name){showErr("The name doesn't match. Type it exactly as shown: "+c.name);return}
+    x.disabled=true;
+    const r=await (await fetch("/api/companies/remove",{method:"POST",headers:{"Content-Type":"application/json","X-MIS":"1"},body:JSON.stringify({id:c.id,confirm:RMV.trim(),mode:x.dataset.rm})})).json();
+    RM=null;RMV="";
+    if(!r.ok){showErr(r.error||"Could not remove");return load()}
+    showErr("");$("#log").textContent=`Removed ${r.name} from the MIS${r.stopped?" (will not be synced again)":""}. Backup: ${r.backup}. Access lists updated for ${r.people_updated} person(s).`;return load()}
+  const b=e.target.closest("button[data-i]");if(!b)return;const c=D.companies[+b.dataset.i];
+  if(b.dataset.k==="full"&&c.full_synced&&!confirm(`Copy every month of ${c.short} again? Normal updates are automatic.`))return;start(b.dataset.k,[c.name])};
+$("#all").onclick=async()=>{for(const c of D.companies.filter(c=>c.open_in_tally&&!c.excluded)){await start(c.full_synced?"auto":"full",[c.name])}};
+$("#refresh").onclick=load;
+load();setInterval(load,3000);
+</script></body></html>

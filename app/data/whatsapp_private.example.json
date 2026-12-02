@@ -1,0 +1,13 @@
+{
+  "enabled": false,
+  "token": "",
+  "phone_number_id": "",
+  "verify_token": "",
+  "app_secret": "",
+  "brand": "AiFyn",
+  "business_number": "",
+  "webhook_port": 8767,
+  "tunnel_token": "",
+  "public_url": "",
+  "auto_tunnel": false
+}

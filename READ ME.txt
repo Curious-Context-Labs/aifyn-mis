@@ -1,0 +1,26 @@
+MANAGEMENT MIS - HOW TO USE
+===========================
+
+1. Open Tally with your companies loaded.
+2. Double-click  OPEN MIS.bat
+   Your browser opens the MIS. Keep the black window open while you use it.
+
+- Switch company: the company name at the top left of the dashboard.
+- Fetch / update a company from Tally: the "Companies" button at the top.
+- Ask a question: type it in the box, e.g. "October expenses", "who owes us".
+- Item-wise questions also work, e.g. "what sold most this FY", "how much of
+  <item> did we sell in October", "what did we buy most last month". These are
+  billed figures from the items on your sales / purchase invoices (returns
+  netted off) - not stock. If the invoices have no items, the answer says so.
+
+Everything runs on this computer only. Tally is only read, never changed.
+
+WhatsApp questions (Access page): click "Access" at the top of the dashboard to
+give a person an access code and tick the companies they may see. Codes work
+today and can be tried in the "Try a message" box. Answers on WhatsApp start
+once the shared Aifyn WhatsApp number is connected on that page (one-time
+setup); the books stay on this computer, so it must stay on with the MIS open.
+
+The "app" folder holds the program and your data - no need to open it.
+(Advanced: app\Full-Resync-From-Tally.bat copies every month again from Tally;
+ app\pipeline.csv is the sales-pipeline list; app\README_NEW.txt is the full manual.)

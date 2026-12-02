@@ -1,0 +1,185 @@
+[
+ {
+  "file": "en_cash.ogg",
+  "voice": "en-IN-NeerjaNeural",
+  "text": "What is the cash and bank balance?",
+  "expect_in_headline": [
+   "cash & bank"
+  ],
+  "held_out": false
+ },
+ {
+  "file": "en_owes.ogg",
+  "voice": "en-IN-PrabhatNeural",
+  "text": "Who owes us the most?",
+  "expect_in_headline": [
+   "who owes us"
+  ],
+  "held_out": false
+ },
+ {
+  "file": "en_topsupp.ogg",
+  "voice": "en-US-JennyNeural",
+  "text": "Top five suppliers this year.",
+  "expect_in_headline": [
+   "purchases"
+  ],
+  "held_out": false
+ },
+ {
+  "file": "en_sales_oct.ogg",
+  "voice": "en-IN-NeerjaNeural",
+  "text": "Sales in October.",
+  "expect_in_headline": [
+   "sales october"
+  ],
+  "held_out": false,
+  "expect_period": [
+   "october 2026"
+  ]
+ },
+ {
+  "file": "en_ratio.ogg",
+  "voice": "en-GB-RyanNeural",
+  "text": "What is our current ratio?",
+  "expect_in_headline": [
+   "current ratio"
+  ],
+  "held_out": false
+ },
+ {
+  "file": "en_forecast.ogg",
+  "voice": "en-IN-PrabhatNeural",
+  "text": "Cash forecast for the next eight weeks.",
+  "expect_in_headline": [
+   "cash forecast"
+  ],
+  "held_out": false
+ },
+ {
+  "file": "en_profit.ogg",
+  "voice": "en-US-GuyNeural",
+  "text": "What is our profit this year?",
+  "expect_in_headline": [
+   "profit"
+  ],
+  "held_out": false
+ },
+ {
+  "file": "en_expenses.ogg",
+  "voice": "en-IN-NeerjaNeural",
+  "text": "How much did we spend on freight in October?",
+  "expect_in_headline": [
+   "freight"
+  ],
+  "held_out": false,
+  "expect_period": [
+   "october 2026"
+  ]
+ },
+ {
+  "file": "hi_topsupp_month.ogg",
+  "voice": "hi-IN-MadhurNeural",
+  "text": "टॉप फाइव सप्लायर्स इस महीने",
+  "expect_in_headline": [
+   "purchases"
+  ],
+  "held_out": false,
+  "expect_period": [
+   "this month (nov"
+  ]
+ },
+ {
+  "file": "hi_kharcha.ogg",
+  "voice": "hi-IN-SwaraNeural",
+  "text": "पिछले महीने का खर्चा कितना था?",
+  "expect_in_headline": [
+   "expenses"
+  ],
+  "held_out": false,
+  "expect_period": [
+   "last month (oct"
+  ]
+ },
+ {
+  "file": "hi_owes.ogg",
+  "voice": "hi-IN-MadhurNeural",
+  "text": "सबसे ज़्यादा पैसा किसने देना है?",
+  "expect_in_headline": [
+   "who owes us"
+  ],
+  "held_out": false
+ },
+ {
+  "file": "hien_cash_alpha.ogg",
+  "voice": "en-IN-NeerjaNeural",
+  "text": "Alpha ka cash kitna hai?",
+  "expect_in_headline": [
+   "cash"
+  ],
+  "held_out": false
+ },
+ {
+  "file": "hien_topsupp.ogg",
+  "voice": "en-IN-PrabhatNeural",
+  "text": "Top 5 suppliers is mahine.",
+  "expect_in_headline": [
+   "purchases"
+  ],
+  "held_out": false,
+  "expect_period": [
+   "this month (nov"
+  ]
+ },
+ {
+  "file": "en_owe_gamma.ogg",
+  "voice": "en-IN-PrabhatNeural",
+  "text": "How much do we owe Gamma Industries?",
+  "expect_in_headline": [
+   "gamma"
+  ],
+  "held_out": true
+ },
+ {
+  "file": "en_iscr.ogg",
+  "voice": "en-US-JennyNeural",
+  "text": "What is the interest coverage ratio?",
+  "expect_in_headline": [
+   "interest coverage"
+  ],
+  "held_out": true
+ },
+ {
+  "file": "hi_sales_oct.ogg",
+  "voice": "hi-IN-SwaraNeural",
+  "text": "अक्टूबर में कितनी सेल्स हुई?",
+  "expect_in_headline": [
+   "sales october"
+  ],
+  "held_out": true,
+  "expect_period": [
+   "october 2026"
+  ]
+ },
+ {
+  "file": "hi_profit.ogg",
+  "voice": "hi-IN-MadhurNeural",
+  "text": "इस साल का प्रॉफिट कितना है?",
+  "expect_in_headline": [
+   "profit"
+  ],
+  "held_out": true
+ },
+ {
+  "file": "hien_kharcha.ogg",
+  "voice": "en-IN-NeerjaNeural",
+  "text": "Pichle mahine ka kharcha kitna tha?",
+  "expect_in_headline": [
+   "expenses"
+  ],
+  "held_out": true,
+  "expect_period": [
+   "last month (oct"
+  ]
+ }
+]
