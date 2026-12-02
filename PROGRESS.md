@@ -6,11 +6,68 @@ Newest entry at the top. Each unattended run adds one entry.
 
 | Task | State |
 |---|---|
-| P0-1 … P1-7 | not started |
+| P0-1 Baseline report | done (2 Dec 2026) |
+| P0-2 … P1-7 | not started |
 
 ## Blocked / questions
 
 (none yet)
+
+## 2026-12-02 15:40 UTC – P0-1 Baseline report (done)
+
+**What changed:** PROGRESS.md only (this report). No code or test changes; nothing fixed.
+Environment: cloud container, Python 3.11.18, Linux, clean checkout of `dev` (no `app/data/mis_warehouse.db`,
+`MIS_TEST_DB` unset). Full test command from WORKPLAN.md run twice in this state with identical results.
+
+### A. Clean checkout, dashboard NOT running (the reference baseline for later runs)
+
+| Test file | Exit | Result | Reason / needs |
+|---|---|---|---|
+| test_access.py | 0 | 26/26 passed | – |
+| test_ask_period.py | 0 | OK, 6 tests | – |
+| test_cash_bank.py | 0 | OK, 8 tests, 5 skipped | skips need real books |
+| test_cash_cc.py | 0 | OK, 6 tests, 2 skipped | skips need the dashboard running with books |
+| test_item_sales.py | 1 | 24 tests, **1 failure** | `test_backfill_then_refill_items`: mock Tally returns no `<J>` item lines (P0-2) |
+| test_mgmt.py | 0 | OK, 12 tests, 7 skipped | skips need real books |
+| test_month_year.py | 0 | OK, 16 tests, 7 skipped | skips need real books |
+| test_night.py | 1 | error at import | needs real books: copies `data/mis_warehouse.db` (FileNotFoundError) |
+| test_ratio_panels.py | 0 | OK, 3 tests, 3 skipped | skips need the dashboard running with books |
+| test_ratios.py | 0 | OK, 13 tests, 11 skipped | skips need real books |
+| test_sample_questions.py | 1 | **1 error** | needs dashboard on 127.0.0.1:8766 (connection refused) |
+| test_stock_sync.py | 1 | error at import | needs real books (`MIS_TEST_DB` or `data/mis_warehouse.db`) |
+| test_sync.py | 1 | error at import | needs two arguments: export folder and DB path (`IndexError` on `sys.argv`) |
+| test_telegram.py | 1 | error at import | needs real books (FileNotFoundError on `data/mis_warehouse.db`) |
+| test_ux.py | 1 | error at import | needs dashboard on 127.0.0.1:8766 (connection refused while building `COS`) |
+| test_v2_consistency.py | 0 | OK, 3 classes skipped | skips itself when dashboard not running |
+
+Totals: 10 files exit 0, 6 exit non-zero. Of the 6: 1 real failure (item_sales, P0-2), 3 need real books
+(night, stock_sync, telegram), 2 need the running dashboard (sample_questions, ux), 1 needs CLI arguments (sync).
+
+### B. For information: dashboard running (`python3 mis.py --no-browser --no-sync`) with NO books
+
+Starting the server creates an **empty** `data/mis_warehouse.db` (plus `access.db`, `whatsapp_private.json`).
+Tests that skip when the DB file is missing then run against empty books and fail, so this state is worse than A:
+- test_cash_bank: 2 failures ('cash' not found – empty books); test_cash_cc: 1 error (KeyError 'positions')
+- test_month_year: several failures (all figures ₹0, comparisons missing)
+- test_ratio_panels: 1 failure; test_ratios: 1 failure + 3 errors (this matches the setup-time baseline note,
+  which was evidently taken with a DB file present)
+- test_sample_questions: 1 failure (catalogue questions give no answer on empty books)
+- test_ux: 1 failure + 4 errors (KeyError 'lines'/'alerts'/'buckets'); test_v2_consistency: 3 errors
+  (KeyError 'kpi'/'positions'; `Screen.test_today_screen` also needs the Python `playwright` package, not installed)
+- test_night: IndexError (no companies); test_stock_sync: KeyError 'kpi'; test_telegram: KeyError 11
+- unchanged: access, ask_period, mgmt pass; item_sales 1 failure; sync needs arguments.
+I deleted the generated files after the run (they are git-ignored; nothing was committed).
+
+**Tests:** as table A (10 exit 0 / 6 non-zero). Baseline for future runs = table A.
+
+**Next:** P0-2 – make `_tests/mock_tally.py` return `<J>` inventory lines when `MisInvPart` is in the request.
+
+**Uncertain / notes:**
+- The setup-time baseline below says `test_ratios` has 1 failure + 3 errors and `test_ux` / `test_sample_questions`
+  are OK; in a clean checkout `test_ratios` is OK (11 skipped) and those two can't connect. The difference is
+  whether a DB file and a running dashboard were present (state B shows the ratios failures). Table A is what an
+  unattended run can reproduce, so later runs should compare against it until P0-3/P0-4 provide synthetic books.
+- Tests that hit `127.0.0.1:8766` need the server started by hand; P0-4/P0-5 should make that automatic.
 
 ## Baseline before any work (2 Dec 2026, recorded during repo setup)
 
