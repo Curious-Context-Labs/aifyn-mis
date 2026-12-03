@@ -19,9 +19,16 @@ import mock_telegram as MT          # noqa: E402
 import telegram_bot as TGB          # noqa: E402
 import access as AC                 # noqa: E402
 import v2api as V2API               # noqa: E402
+import books                        # noqa: E402  test books: real ones if present, else the synthetic books
 
 TOKEN = "7012345678:AAFakeTokenForTestsOnly_abcdefghijkl0123"
 NO_VOICE = "--no-voice" in sys.argv
+# optional packages from requirements.txt (not installed everywhere, e.g. cloud runs): their checks are skipped
+import importlib.util               # noqa: E402
+if not NO_VOICE and (importlib.util.find_spec("faster_whisper") is None or not os.path.isdir(os.path.join(APP, "models"))):
+    print("SKIP voice-note checks (faster-whisper or app/models not installed)")
+    NO_VOICE = True
+HAS_MPL = importlib.util.find_spec("matplotlib") is not None
 RES = {"pass": 0, "fail": 0, "fails": []}
 SECTION = {}
 
@@ -57,12 +64,12 @@ WORK = tempfile.mkdtemp(prefix="tgtest_")
 COPY = os.path.join(WORK, "app")
 shutil.copytree(APP, COPY, ignore=shutil.ignore_patterns("data", "models", "_backup*", "tally_exports", "__pycache__", "_tests", "*.log"))
 os.makedirs(os.path.join(COPY, "data"))
-SRC_DB = os.environ.get("MIS_TEST_DB") or os.path.join(APP, "data", "mis_warehouse.db")
+SRC_DB = books.DB
 DB = os.path.join(COPY, "data", "mis_warehouse.db")
 shutil.copy2(SRC_DB, DB)
 PORT = free_port()
 cfg = json.load(open(os.path.join(APP, "config.json"), encoding="utf-8"))
-cfg.update({"server_port": PORT, "db_path": DB, "whisper_model_dir": os.path.join(APP, "models"), "auto_sync_minutes": 0})
+cfg.update({"server_port": PORT, "db_path": DB, "whisper_model_dir": os.path.join(APP, "models"), "auto_sync_minutes": 0}, **books.config_extra())
 cfg.pop("telegram_api_base", None)
 CFG_PATH = os.path.join(COPY, "config.json")
 
@@ -207,16 +214,18 @@ try:
     cos = {r[0]: {"id": r[0], "name": r[1], "short": r[2]} for r in _db.execute("SELECT id, name, short FROM companies")}
     _db.close()
     LABEL = {i: V2API.company_label(c) for i, c in cos.items()}
+    # companies by role; real-book ids: 11 = ALPHA, 9 = ZETA, 3 = the Infra company
+    A11, Z9, I3 = books.cid("new_fy", 11), books.cid("main", 9), books.cid("stale", 3)
 
     def co(*ids):
         return [{"id": i, "name": cos[i]["name"]} for i in ids]
     people = {
-        "p1": A.add_person("Tester Alpha", co(11)),
-        "p2": A.add_person("Tester Two", co(11, 9)),
+        "p1": A.add_person("Tester Alpha", co(A11)),
+        "p2": A.add_person("Tester Two", co(A11, Z9)),
         "p3": A.add_person("Tester All", co(*sorted(cos))),
-        "p4": A.add_person("Tester Infra", co(3)),
-        "p5": A.add_person("Tester Voice", co(11)),
-        "p6": A.add_person("Tester Spare", co(11)),
+        "p4": A.add_person("Tester Infra", co(I3)),
+        "p5": A.add_person("Tester Voice", co(A11)),
+        "p6": A.add_person("Tester Spare", co(A11)),
     }
     U = {"p1": 5001, "p2": 5002, "p3": 5003, "p4": 5004, "p5": 5005, "stranger": 6001, "guesser": 6002, "thief": 6003}
 
@@ -233,7 +242,7 @@ try:
         t = text_of(out)
         check(f"unauth:'{q}' -> only 'send your access code'", out and "access code" in t and not MONEY.search(plain(t)) and not COMPANY_WORDS.search(t)
               and not any(x["method"] == "sendPhoto" for x in out), t[:200])
-    out = tap(U["stranger"], "co:11")
+    out = tap(U["stranger"], f"co:{A11}")
     check("unauth:company button tap gives no data", "access code" in text_of(out) and not COMPANY_WORDS.search(text_of(out)), text_of(out)[:200])
     out = tap(U["stranger"], "iq:0:0")
     check("unauth:ideas button tap gives no data", "access code" in text_of(out) and not MONEY.search(plain(text_of(out))), text_of(out)[:200])
@@ -245,13 +254,13 @@ try:
     # ---------------- linking
     c1, c2, c3, c4, c5, c6 = (people[k][1] for k in ("p1", "p2", "p3", "p4", "p5", "p6"))
     out = say(U["p1"], "/code " + c1)
-    check("link:/code XXXX links (Alpha only)", "connected" in text_of(out) and LABEL[11] in text_of(out), text_of(out)[:200])
+    check("link:/code XXXX links (Alpha only)", "connected" in text_of(out) and LABEL[A11] in text_of(out), text_of(out)[:200])
     out = say(U["p2"], "/start " + c2.replace("-", ""))
-    check("link:/start <code> deep link links (11+9)", "connected" in text_of(out) and LABEL[9] in text_of(out) and "/company" in text_of(out), text_of(out)[:200])
+    check("link:/start <code> deep link links (11+9)", "connected" in text_of(out) and LABEL[Z9] in text_of(out) and "/company" in text_of(out), text_of(out)[:200])
     out = say(U["p3"], c3.lower())
     check("link:code typed alone (lower case) links (all companies)", "connected" in text_of(out), text_of(out)[:200])
     out = say(U["p4"], "/link " + c4)
-    check("link:/link XXXX links (company 3)", "connected" in text_of(out) and LABEL[3] in text_of(out), text_of(out)[:200])
+    check("link:/link XXXX links (company 3)", "connected" in text_of(out) and LABEL[I3] in text_of(out), text_of(out)[:200])
     out = say(U["p5"], "/start")
     check("link:/start before linking asks for the code", "access code" in text_of(out))
     out = say(U["p5"], "/code " + c5)
@@ -270,7 +279,7 @@ try:
     out = say(U["p1"], "/help")
     t = text_of(out)
     picks = [l for l in plain(t).splitlines() if l.startswith("• ")]
-    cat = json.loads(http("/api/v2/sample_questions?c=11")[1])
+    cat = json.loads(http(f"/api/v2/sample_questions?c={A11}")[1])
     allq = {q["q"] for g in cat.get("groups", []) for q in g["questions"]}
     check("help:/help lists 8-10 questions from the catalogue", 8 <= len(picks) <= 10 and all(p[2:] in allq for p in picks), (len(picks), picks[:3]))
     check("help:branding MIS Tool / MIS Tool by AiFyn, no personal name", "MIS Tool" in t and "AiFyn" in t and not re.search(r"owner person|tester", t, re.I), t[:300])
@@ -287,36 +296,36 @@ try:
 
     # ---------------- company selection
     out = say(U["p1"], "/company")
-    check("company:one company -> says so, no keyboard", LABEL[11] in text_of(out) and not out[-1].get("reply_markup"), text_of(out)[:200])
+    check("company:one company -> says so, no keyboard", LABEL[A11] in text_of(out) and not out[-1].get("reply_markup"), text_of(out)[:200])
     out = say(U["p2"], "/company")
     kb = [b[0]["text"] for b in (out[-1].get("reply_markup") or {}).get("inline_keyboard", [])]
-    check("company:/company keyboard = exact Tally names + All", kb[:-1] and sorted(x.replace("✓ ", "") for x in kb[:-1]) == sorted([LABEL[11], LABEL[9]]) and "All my companies" in kb[-1], kb)
-    out = tap(U["p2"], "co:9")
-    check("company:tap ZETA -> 'Now answering for' ZETA", out and out[-1]["method"] == "editMessageText" and LABEL[9] in out[-1]["text"] and LABEL[11] not in out[-1]["text"], text_of(out)[:200])
+    check("company:/company keyboard = exact Tally names + All", kb[:-1] and sorted(x.replace("✓ ", "") for x in kb[:-1]) == sorted([LABEL[A11], LABEL[Z9]]) and "All my companies" in kb[-1], kb)
+    out = tap(U["p2"], f"co:{Z9}")
+    check("company:tap ZETA -> 'Now answering for' ZETA", out and out[-1]["method"] == "editMessageText" and LABEL[Z9] in out[-1]["text"] and LABEL[A11] not in out[-1]["text"], text_of(out)[:200])
     out = say(U["p2"], "Sales this year", need=1)
     t = plain(text_of(out))
-    check("company:answer is for ZETA only", LABEL[9] in t and LABEL[11] not in t, t[:300])
+    check("company:answer is for ZETA only", LABEL[Z9] in t and LABEL[A11] not in t, t[:300])
     out = say(U["p2"], "/company")
     kb = [b[0]["text"] for b in (out[-1].get("reply_markup") or {}).get("inline_keyboard", [])]
-    check("company:selection persists (✓ on ZETA)", any(x.startswith("✓") and LABEL[9] in x for x in kb), kb)
-    out = tap(U["p2"], "co:3")
+    check("company:selection persists (✓ on ZETA)", any(x.startswith("✓") and LABEL[Z9] in x for x in kb), kb)
+    out = tap(U["p2"], f"co:{I3}")
     t = text_of(out)
-    check("company:a company the person may not see is ignored", not out or LABEL[3] not in t, t[:200])
+    check("company:a company the person may not see is ignored", not out or LABEL[I3] not in t, t[:200])
     out = tap(U["p2"], "co:all")
-    check("company:All -> both companies", LABEL[9] in text_of(out) and LABEL[11] in text_of(out), text_of(out)[:200])
+    check("company:All -> both companies", LABEL[Z9] in text_of(out) and LABEL[A11] in text_of(out), text_of(out)[:200])
 
     # ---------------- ~30 text questions, compared with the dashboard's Ask bar
     import datetime as dt
-    t_ = dt.date.today()
+    t_ = books.today()
     fy = dt.date(t_.year if t_.month >= 4 else t_.year - 1, 4, 1)
-    QS = [("p1", [11], q) for q in ["Cash and bank balance", "Who owes us the most?", "Whom do we owe the most?", "Sales in October",
+    QS = [("p1", [A11], q) for q in ["Cash and bank balance", "Who owes us the most?", "Whom do we owe the most?", "Sales in October",
                                     "Top 5 suppliers this year", "Profit this year", "Current ratio", "Cash forecast for the next 8 weeks",
                                     "Expenses this year", "Top items sold this year", "Alpha ka cash kitna hai", "top 5 suppliers is mahine",
                                     "pichle mahine ka kharcha"]]
     QS += [("p3", sorted(cos), q) for q in ["Cash and bank balance", "Who owes us the most?", "Sales vs last year", "Top customers this year",
                                             "Total purchases this year", "Loans taken", "EBITDA this year"]]
-    QS += [("p2", [11, 9], q) for q in ["Cash and bank balance", "Who owes us the most?", "Profit this year", "Gross margin this year", "Debtor days"]]
-    QS += [("p4", [3], q) for q in ["Cash and bank balance", "Sales this year", "Who owes us the most?", "Whom do we owe?", "Cash forecast for the next 3 months"]]
+    QS += [("p2", [A11, Z9], q) for q in ["Cash and bank balance", "Who owes us the most?", "Profit this year", "Gross margin this year", "Debtor days"]]
+    QS += [("p4", [I3], q) for q in ["Cash and bank balance", "Sales this year", "Who owes us the most?", "Whom do we owe?", "Cash forecast for the next 3 months"]]
     for who, ids, q in QS:
         t0 = time.time()
         out = say(U[who], q, need=1, quiet=1.5)
@@ -373,13 +382,16 @@ try:
                 check("buttons:tapping a follow-up button asks that question", False, "no buttons")
 
     # ---------------- chart
-    out = say(U["p1"], "Monthly sales trend this year", need=2, quiet=2)
-    ph = [x for x in out if x["method"] == "sendPhoto"]
-    check("chart:trend question sends a PNG chart (sendPhoto)", ph and (ph[0].get("photo") or b"")[:8] == b"\x89PNG\r\n\x1a\n", [x["method"] for x in out])
-    tx = [x for x in out if x["method"] == "sendMessage"]
-    cap = ph[0].get("caption") if ph else ""
-    check("chart:short caption, not the headline again", cap and len(cap) <= 40 and tx and plain(cap)[2:] not in plain(tx[0]["text"]).split("\n")[0], (cap, tx[0]["text"][:80] if tx else ""))
-    check("chart:one text message + the chart, buttons under the chart", len(tx) == 1 and len(ph) == 1 and kb_of(ph[0]) and not kb_of(tx[0]), [x["method"] for x in out])
+    if not HAS_MPL:
+        print("SKIP chart checks (matplotlib not installed)")
+    else:
+        out = say(U["p1"], "Monthly sales trend this year", need=2, quiet=2)
+        ph = [x for x in out if x["method"] == "sendPhoto"]
+        check("chart:trend question sends a PNG chart (sendPhoto)", ph and (ph[0].get("photo") or b"")[:8] == b"\x89PNG\r\n\x1a\n", [x["method"] for x in out])
+        tx = [x for x in out if x["method"] == "sendMessage"]
+        cap = ph[0].get("caption") if ph else ""
+        check("chart:short caption, not the headline again", cap and len(cap) <= 40 and tx and plain(cap)[2:] not in plain(tx[0]["text"]).split("\n")[0], (cap, tx[0]["text"][:80] if tx else ""))
+        check("chart:one text message + the chart, buttons under the chart", len(tx) == 1 and len(ph) == 1 and kb_of(ph[0]) and not kb_of(tx[0]), [x["method"] for x in out])
 
     # ---------------- logout / regenerate
     out = say(U["p4"], "/logout")
@@ -399,6 +411,9 @@ try:
         idx = json.load(open(os.path.join(HERE, "voice", "index.json"), encoding="utf-8"))
         VRES = []
         for it in idx:
+            if not os.path.exists(os.path.join(HERE, "voice", it["file"])):     # samples that spoke real names were removed
+                print("SKIP voice:", it["file"], "(sample not in the repo)")
+                continue
             audio = open(os.path.join(HERE, "voice", it["file"]), "rb").read()
             t0 = time.time()
             n_before = len([x for x in MOCK.sent if x["method"] == "sendChatAction" and str(x.get("chat_id")) == str(U["p5"])])
