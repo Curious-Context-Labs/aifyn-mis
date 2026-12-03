@@ -5,8 +5,9 @@ Also guards the dashboard layout fixes (ask bar never covers the footer).  Run f
 import datetime as dt, os, re, sys, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); APP = os.path.dirname(HERE); sys.path.insert(0, APP)
 import warehouse as W, analytics as A, qa3
+import books
 
-DB = os.path.join(APP, "data", "mis_warehouse.db")
+DB = books.DB                       # real books if present, else the synthetic books (_tests/books.py)
 T = dt.date(2026, 11, 17)
 PHRASES = ["cash today", "cash balance", "cash position", "bank balance", "bank balances", "cash in hand",
            "how much cash do we have", "cash and bank", "cash", "liquidity position", "kitna paisa hai bank mein",
@@ -68,10 +69,10 @@ class TestCashBank(unittest.TestCase):
                 self.check(q, [cid])
 
     def test_cash_today_delta_lists_banks_and_ccod(self):
-        r, items = self.check("cash today", [5])
+        r, items = self.check("cash today", [books.cid("main", 5)])
         self.assertTrue(r["headline"].startswith("Cash & bank today"))
         self.assertIn("od", {x["section"] for x in items})
-        self.assertGreaterEqual(sum(1 for x in items if x["section"] == "bank"), 3)
+        self.assertGreaterEqual(sum(1 for x in items if x["section"] == "bank"), books.pick(3, 2))   # synthetic books: two banks
 
     def test_multi_company_tags(self):
         for q in ("cash today", "bank balance", "cash in hand"):
@@ -84,7 +85,7 @@ class TestCashBank(unittest.TestCase):
                 self.assertAlmostEqual(sum(x["value"] for x in mine), h["value"], delta=1)
 
     def test_chat_text_lists_every_account(self):
-        for cids in ([5], self.all):
+        for cids in ([books.cid("main", 5)], self.all):
             r = qa3.answer("cash today", self.an, cids, T)
             txt = qa3.to_text(r)
             for x in r["rows"]:
@@ -95,7 +96,7 @@ class TestCashBank(unittest.TestCase):
         for q, bad in (("cash flow last month", "cash_bank"), ("cash sales last month", "cash_bank"),
                        ("cash forecast next month", "cash_bank"), ("payments to suppliers last month", "cash_bank"),
                        ("current ratio last fy", "cash_bank")):
-            self.assertNotEqual(qa3.answer(q, self.an, [2], T).get("intent"), bad, q)
+            self.assertNotEqual(qa3.answer(q, self.an, [books.cid("new_fy", 2)], T).get("intent"), bad, q)
 
 
 class TestLayoutRules(unittest.TestCase):

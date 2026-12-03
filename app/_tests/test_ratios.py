@@ -9,8 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 sys.path.insert(0, APP)
 import warehouse as W, analytics as A, mgmt as M, ratios as R, tally_sync as S
+import books
 
-DB = os.path.join(APP, "data", "mis_warehouse.db")
+DB = books.DB                       # real books if present, else the synthetic books (_tests/books.py)
 OLD_DB = os.path.join(APP, "_backup", "before_mgmt_dashboard", "mis_warehouse_small_orig.db")
 FY = (dt.date(2025, 4, 1), dt.date(2026, 3, 31))
 PY = (dt.date(2024, 4, 1), dt.date(2025, 3, 31))
@@ -76,6 +77,10 @@ class TestBooks(unittest.TestCase):
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
+    def books_from(self, cid):
+        """Date the company's books start."""
+        return A.i2d(self.wh.q1("SELECT books_from FROM companies WHERE id=?", (cid,))[0])
+
     def R(self, cid, cur=FY, cmp_=PY):
         return {r["key"]: r for r in self.rt.sheet([cid], cur, cmp_)["ratios"]}
 
@@ -126,6 +131,8 @@ class TestBooks(unittest.TestCase):
     def test_hand_check_delta_and_beverages(self):
         names = {c["id"]: c["short"].lower() for c in self.wh.companies()}
         picks = [c for c in self.cids if "delta" in names[c] or "beverage" in names[c]]
+        if books.IS_FIXTURE:            # synthetic books: the two companies with full books for FY 25-26
+            picks = [books.cid("main"), books.cid("stale")]
         self.assertEqual(len(picks), 2)
         for cid in picks:
             ca, cl, debt, nw = self._hand(cid, FY[1])
@@ -145,6 +152,8 @@ class TestBooks(unittest.TestCase):
 
     def test_mpbf_and_flags(self):
         for cid in self.cids:
+            if self.books_from(cid) > FY[0]:
+                continue                # books start after FY 25-26 (synthetic 'new this FY' company): nothing to check
             F = self.rt.figures([cid], *FY)["v"]
             r = self.R(cid)
             self.assertAlmostEqual(r["b_mpbf2"]["cur"], round(0.75 * F["c.CA"] - F["c.OCL"], 2), delta=1)
@@ -167,6 +176,8 @@ class TestBooks(unittest.TestCase):
             self.assertAlmostEqual(b["parts"].get("supplier_adv", 0), adv, delta=1)
 
     def test_stock_store_priority_and_effect(self):
+        if books.IS_FIXTURE:
+            self.skipTest("needs a company with a Stock-in-Hand ledger (opening stock from the ledger); the synthetic books have none")
         names = {c["id"]: c["short"].lower() for c in self.wh.companies()}
         cid = next(c for c in self.cids if "delta" in names[c])
         r0 = self.R(cid)
@@ -263,9 +274,10 @@ class TestBooks(unittest.TestCase):
 
 class TestHttp(unittest.TestCase):
     """Only when the dashboard is running on this computer (127.0.0.1:8766)."""
-    URL = "http://127.0.0.1:8766"
+    URL = "http://127.0.0.1:8766"          # setUp: the running dashboard, else a throw-away one on the test books
 
     def setUp(self):
+        self.URL = books.url()
         try:
             urllib.request.urlopen(self.URL + "/api/version", timeout=2).read()
         except Exception:
@@ -281,11 +293,11 @@ class TestHttp(unittest.TestCase):
             return e.code, {}
 
     def test_post_guard_and_validation(self):
-        self.assertEqual(self.post("/api/mgmt/stock", {"company_id": 5, "as_of": "2025-04-30", "value": 1}, hdr=False)[0], 403)
-        self.assertFalse(self.post("/api/mgmt/stock", {"company_id": 5, "as_of": "2025-04-15", "value": 1})[1]["ok"])
-        self.assertFalse(self.post("/api/mgmt/stock", {"company_id": 5, "as_of": "2025-04-30", "value": "abc"})[1]["ok"])
+        self.assertEqual(self.post("/api/mgmt/stock", {"company_id": books.cid("main", 5), "as_of": "2025-04-30", "value": 1}, hdr=False)[0], 403)
+        self.assertFalse(self.post("/api/mgmt/stock", {"company_id": books.cid("main", 5), "as_of": "2025-04-15", "value": 1})[1]["ok"])
+        self.assertFalse(self.post("/api/mgmt/stock", {"company_id": books.cid("main", 5), "as_of": "2025-04-30", "value": "abc"})[1]["ok"])
         self.assertFalse(self.post("/api/mgmt/stock", {"company_id": 999, "as_of": "2025-04-30", "value": 1})[1]["ok"])
-        st = json.loads(urllib.request.urlopen(self.URL + "/api/mgmt/ratios?c=5&mode=ytd&month=2026-03").read())
+        st = json.loads(urllib.request.urlopen(self.URL + "/api/mgmt/ratios?c=%s&" % books.cid("main", 5) + "mode=ytd&month=2026-03").read())
         self.assertEqual(len(st["ratios"]), len(R.SPECS))
 
 

@@ -93,7 +93,8 @@ class TestMonthYear(unittest.TestCase):
         self.assertEqual([(p.d1, p.d2) for p in qa3.months_in_text("may26 sales", ctx)], [MAY26])
 
 
-DB = os.environ.get("MIS_TEST_DB") or os.path.join(APP, "data", "mis_warehouse.db")
+import books
+DB = books.DB                       # MIS_TEST_DB, else real books, else the synthetic books (_tests/books.py)
 
 
 @unittest.skipUnless(os.path.exists(DB), "no warehouse")
