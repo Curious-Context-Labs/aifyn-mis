@@ -7,11 +7,29 @@ Newest entry at the top. Each unattended run adds one entry.
 | Task | State |
 |---|---|
 | P0-1 Baseline report | done (2 Dec 2026) |
-| P0-2 … P1-7 | not started |
+| P0-2 Mock Tally item lines | done (3 Dec 2026) |
+| P0-3 … P1-7 | not started |
 
 ## Blocked / questions
 
 (none yet)
+
+## 2026-12-03 UTC – P0-2 Fix the mock Tally item lines (done)
+
+**What changed:** `app/_tests/mock_tally.py` only (test helper; no app code touched).
+- The mock now answers like Tally for the lean voucher report: `<J>` inventory lines (K, Q, U, M, Y) only when the
+  request explodes `MisInvPart`; `<E>` ledger lines only when it explodes `MisEntPart`; `<N>` only when the request
+  asks for `MvN` (the items-only refill request omits it). ids-only requests are unchanged.
+- Voucher dicts may carry `J=[(K,Q,U,M,Y)]`; `load_folder` keeps any captured `<J>` lines as tuples.
+
+**Tests (full command from WORKPLAN.md):** 11 files exit 0, 5 non-zero (baseline: 10 / 6).
+`test_item_sales.py` now OK (24 tests). All other files identical to baseline table A: night, stock_sync, telegram
+need real books; sample_questions, ux need the running dashboard; sync needs CLI arguments.
+
+**Next:** P0-3 – synthetic books (`tools/make_fixture_db.py`).
+
+**Uncertain / notes:** `test_sync.py` (needs a folder of captured Tally responses) could not be exercised here; the
+`load_folder` change only adds `J` and does not alter `E` handling. P0-3 should build `J` lines into synthetic vouchers.
 
 ## 2026-12-02 15:40 UTC – P0-1 Baseline report (done)
 
