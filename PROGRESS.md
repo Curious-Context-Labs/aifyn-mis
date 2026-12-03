@@ -9,12 +9,58 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-1 Baseline report | done (2 Dec 2026) |
 | P0-2 Mock Tally item lines | done (3 Dec 2026) |
 | P0-3 Synthetic books | done (3 Dec 2026) |
-| P0-4 DB-backed tests on synthetic books | partial: part 1 of 2 done (3 Dec 2026); part 2 = night, stock_sync, telegram, sync |
+| P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
 | P0-5 … P1-7 | not started |
 
 ## Blocked / questions
 
 (none yet)
+
+## 2026-12-03 UTC – P0-4 DB-backed tests on synthetic books (part 2 of 2; task done)
+
+**What changed (test code only; no app code touched):**
+- `test_sync.py`: without arguments it syncs the main synthetic company (`tools/make_fixture_db.py`, Acme) through the
+  mock Tally into a temp DB: backfill → incremental → alter/delete/add → incremental → deep check → DB == book.
+  It used to only print; now it exits non-zero when one of its printed checks is False. With `<folder> <db>` it
+  runs as before (mock Tally now on a free port instead of 9901).
+- `test_stock_sync.py`: books via `books.DB`, `today_override` on the synthetic books; real ids 11 / 10 → roles
+  main (Acme) / new_fy (Alpha Plywood). On the synthetic books the fetched month-end stock is deleted **in the
+  throw-away copy** first, so the test starts from books without stock values (as the real books do) and adds its own.
+  (Alpha Plywood as company "11" failed "inventory days in October": its October purchases are smaller than the
+  test's ₹20 L stock increase, so cost of goods sold went negative; Acme fits the test's values.)
+- `test_telegram.py`: books via `books.DB`, roles ALPHA 11 → new_fy (Alpha Plywood), ZETA 9 → main (Acme),
+  Infra 3 → stale (Beta Infra); `books.today()` for the ask comparison dates.
+- `test_night.py`: books via `books.DB`, `books.today()`; company under test = main (Acme) with its fetched stock
+  cleared in the copy (EPSILON on the PC has no closing stock entered; item 2 checks that message).
+
+**Skips on the synthetic books / this environment (added this run):**
+- `test_telegram` voice-note checks – need `faster-whisper` and `app/models` (in requirements.txt, not on WORKPLAN's
+  allowed list, not installed here). Also: `voice/index.json` lists `hien_cash_alpha.ogg` and other samples removed
+  from the repo (they spoke real names); those entries are skipped by name when the voice checks run.
+- `test_telegram` chart checks (3) and `test_night` chart-render checks (4) – need `matplotlib` (same reason).
+- `test_stock_sync` "stale company" block – needs a company whose books end on 31 Mar before this FY; the synthetic
+  stale company ends 14 Aug 2026 (existing graceful skip). Playwright page checks – Python `playwright` not installed.
+- `test_night` item 2 "offer the latest FY with stock" – existing graceful path: no synthetic company has stock at two
+  FY ends without stock this FY.
+- From part 1 (unchanged): `test_ratios.test_stock_store_priority_and_effect`, `test_ratios.test_migration_on_old_db`,
+  `test_v2_consistency.Screen`.
+
+**Tests (full command from WORKPLAN.md, no dashboard running, no real books):** **16 of 16 files exit 0**
+(previous run 12 / 4; baseline table A 10 / 6). access 26/26, ask_period 6, cash_bank 8, cash_cc 6, item_sales 24,
+mgmt 12, month_year 16, night 226/226, ratio_panels 3, ratios 13 (2 skipped), sample_questions 1, stock_sync 54/54,
+sync OK (3,511 vouchers book = DB), telegram 123/123, ux 8, v2_consistency 4 (1 skipped).
+Snapshot tests do not exist yet (P0-5).
+
+**Done-check:** every test file runs on the fixture with no errors; skips listed above and in part 1.
+
+**Next:** P0-5 – snapshot tests (`_tests/test_snapshots.py`).
+
+**Uncertain / notes:**
+- The skip-when-not-installed guards for faster-whisper / matplotlib also apply on the owner's PC if those packages
+  are missing there (before, the checks would fail). With them installed nothing changes.
+- CI (P0-6) will not have matplotlib / faster-whisper unless the owner wants them installed there; adding
+  `matplotlib` to WORKPLAN's allowed packages would let the chart checks run in CI.
+- `test_sync.py` with a real folder still uses the old ledger names for the added voucher; untested here (no folder).
 
 ## 2026-12-03 UTC – P0-4 DB-backed tests on synthetic books (part 1 of 2)
 
