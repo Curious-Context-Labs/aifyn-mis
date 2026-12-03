@@ -16,7 +16,7 @@ import warehouse as W
 
 class Book:
     def __init__(self):
-        self.v = {}          # master_id -> dict(D,T,N,I,A,P,C,O,E=[(L,M)])
+        self.v = {}          # master_id -> dict(D,T,N,I,A,P,C,O,E=[(L,M)],J=[(K,Q,U,M,Y)])
         self.max_alter = 0
         self.company = "MOCK CO"
         self.masters = {}    # kind -> xml text
@@ -29,6 +29,7 @@ class Book:
             for r in W.iter_records(W.iter_chunks_file(f)):
                 mid = int(r["I"])
                 r["E"] = [(e.get("L", ""), e.get("M", "0")) for e in r.get("E", [])]
+                r["J"] = [tuple(j.get(t, "") for t in "KQUMY") for j in r.get("J", [])]
                 self.v[mid] = r
                 self.max_alter = max(self.max_alter, int(r["A"]))
         for kind, fn in (("Ledger", "ledgers_lean.xml"), ("Group", "groups_lean.xml"), ("Bills", "bills.xml")):
@@ -68,7 +69,9 @@ class Book:
                            "E": [(ledger_dr, f"-{amt:.2f}"), (ledger_cr, f"{amt:.2f}")]}
             return mid
 
-    def vouchers_xml(self, lo, hi, alter_gt, ids_only):
+    def vouchers_xml(self, lo, hi, alter_gt, ids_only, ledgers=True, items=False, number=True):
+        """ledgers/items/number mirror the request: ledger lines <E> only when it explodes
+        MisEntPart, inventory lines <J> only when it explodes MisInvPart, <N> only when asked."""
         yield b"<MISDATA>\r\n"
         buf = []
         for v in self.v.values():
@@ -78,8 +81,12 @@ class Book:
             if ids_only:
                 buf.append(f" <V>\r\n  <D>{d}</D>\r\n  <I>{v['I']}</I>\r\n  <A>{v['A']}</A>\r\n </V>\r\n")
             else:
-                e = "".join(f"  <E>\r\n   <L>{escape(l)}</L>\r\n   <M>{m}</M>\r\n  </E>\r\n" for l, m in v["E"])
-                buf.append(f" <V>\r\n  <D>{d}</D>\r\n  <T>{escape(v['T'])}</T>\r\n  <N>{escape(v['N'])}</N>\r\n  <I>{v['I']}</I>\r\n"
+                e = "".join(f"  <E>\r\n   <L>{escape(l)}</L>\r\n   <M>{m}</M>\r\n  </E>\r\n" for l, m in v["E"]) if ledgers else ""
+                if items:
+                    e += "".join(f"  <J>\r\n   <K>{escape(k)}</K>\r\n   <Q>{escape(q)}</Q>\r\n   <U>{escape(u)}</U>\r\n"
+                                 f"   <M>{m}</M>\r\n   <Y>{y}</Y>\r\n  </J>\r\n" for k, q, u, m, y in v.get("J", []))
+                n = f"  <N>{escape(v['N'])}</N>\r\n" if number else ""
+                buf.append(f" <V>\r\n  <D>{d}</D>\r\n  <T>{escape(v['T'])}</T>\r\n{n}  <I>{v['I']}</I>\r\n"
                            f"  <A>{v['A']}</A>\r\n  <P>{escape(v['P'])}</P>\r\n  <C>{v['C']}</C>\r\n  <O>{v['O']}</O>\r\n{e} </V>\r\n")
             if len(buf) > 2000:
                 yield "".join(buf).encode("utf-8"); buf = []
@@ -108,7 +115,9 @@ def make_handler(book):
             ag = re.search(r"\$AlterID &gt; (\d+)", body)
             lo = int(lo.group(1)) if lo else 0; hi = int(hi.group(1)) if hi else 99999999
             ids_only = "MvT" not in body
-            for chunk in book.vouchers_xml(lo, hi, int(ag.group(1)) if ag else -1, ids_only):
+            for chunk in book.vouchers_xml(lo, hi, int(ag.group(1)) if ag else -1, ids_only,
+                                           ledgers="MisEntPart" in body, items="MisInvPart" in body,
+                                           number="MvN" in body):
                 self.wfile.write(chunk)
     return H
 
