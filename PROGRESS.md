@@ -9,11 +9,69 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-1 Baseline report | done (2 Dec 2026) |
 | P0-2 Mock Tally item lines | done (3 Dec 2026) |
 | P0-3 Synthetic books | done (3 Dec 2026) |
-| P0-4 … P1-7 | not started |
+| P0-4 DB-backed tests on synthetic books | partial: part 1 of 2 done (3 Dec 2026); part 2 = night, stock_sync, telegram, sync |
+| P0-5 … P1-7 | not started |
 
 ## Blocked / questions
 
 (none yet)
+
+## 2026-12-03 UTC – P0-4 DB-backed tests on synthetic books (part 1 of 2)
+
+**Split:** part 1 (this run) = shared helper + the nine test files that read the books in-process or talk to the
+dashboard. **Part 2 (next run)** = `test_night.py`, `test_stock_sync.py`, `test_telegram.py` (each copies the app and
+the books itself and hard-codes real company ids such as 10 / 11; ~54 id references) and `test_sync.py` (needs a
+folder argument). These four still fail at import exactly as in the baseline.
+
+**What changed (test code only; no app code touched):**
+- New `app/_tests/books.py`:
+  - Test books: `MIS_TEST_DB` if set → else `app/data/mis_warehouse.db` (real books on the owner's PC) → else the
+    synthetic `app/data/fixture_books.db`, built on demand with `tools/make_fixture_db.py`. Synthetic books are
+    recognised by their three company names.
+  - Roles instead of real ids: `books.cid("main", real=5)` (Acme Trading: full books, CC/OD, 2 banks, FD, loans),
+    `"new_fy"` (Alpha Plywood, books from 1 Apr 2026), `"stale"` (Beta Infra, last entry 14 Aug 2026).
+    `books.pick(real, fixture)` for facts of the real books. On real books every call returns the old value.
+  - `books.url()`: `MIS_URL`, else the dashboard on 127.0.0.1:8766 if running (old behaviour), else a throw-away copy
+    of the app on a free port with a copy of the test books (`today_override` 2026-11-20 on the synthetic books),
+    stopped and deleted at exit. So the HTTP tests no longer need a dashboard started by hand.
+- Adapted tests (intent kept):
+  - `test_cash_bank`: company 5 → role main; company 2 → new_fy; "≥ 3 bank accounts" → `pick(3, 2)` (synthetic
+    books have two banks).
+  - `test_mgmt` balance-sheet check: the remaining difference may equal the ledger openings (as before) **or** the
+    ledger openings + the books-opening stock (Tally's real opening difference; the synthetic books balance this way:
+    openings sum to −opening stock, difference 0).
+  - `test_ratio_panels`: "WC gap − NWC = CC/OD" is not compared when the ratio itself says "Excludes <company>"
+    (same exception the file already uses for its other component checks). Found on "All companies": Alpha Plywood
+    has no books for FY 24-25 / 25-26, the ratio excludes it but the raw figures include its opening balances.
+  - `test_ratios`: hand check uses main + stale on the synthetic books (was "Delta" + "Beverages"); MPBF/Nayak
+    loop skips a company whose books start after FY 25-26 (Nayak is blank with a reason there); HTTP test uses
+    `books.url()` and role main instead of company 5.
+  - `test_sample_questions`: companies 11 / 11,9 / 3 → main / main,new_fy / stale; "today" = `books.today()`
+    (2026-11-20 on the synthetic books, wall clock on real books).
+  - `test_cash_cc`, `test_ux`, `test_v2_consistency`, `test_month_year`: only the books / URL lookup.
+- Skips on the synthetic books (listed as the task asks):
+  - `test_ratios.test_stock_store_priority_and_effect` – needs a company with a Stock-in-Hand **ledger** (opening
+    stock from the ledger, e.g. the real "Delta"); the synthetic companies keep stock with inventory only.
+  - `test_ratios.test_migration_on_old_db` – needs `_backup/.../mis_warehouse_small_orig.db` (unchanged skip).
+  - `test_v2_consistency.Screen` – needs the Python `playwright` package (not on WORKPLAN's allowed list).
+
+**Tests (full command from WORKPLAN.md, no dashboard running, no real books):** **12 files exit 0, 4 non-zero**
+(previous run: 11 / 5). Now passing on the synthetic books: access 26/26, ask_period 6, cash_bank 8, cash_cc 6,
+item_sales 24, mgmt 12, month_year 16, ratio_panels 3 (352 ratio panels audited), ratios 13 (2 skipped),
+sample_questions 1 (624 asks, all answered), ux 8, v2_consistency 4 (1 skipped). Non-zero, unchanged from
+baseline: night, stock_sync, telegram (need books: part 2), sync (needs arguments: part 2). Whole run ~11 s.
+
+**Next:** P0-4 part 2 – `test_night`, `test_stock_sync`, `test_telegram` onto `books.DB` / roles / `books.config_extra()`
+(on a first trial run against the fixture: night 224 pass / 5 fail – "till 3 Dec" shows the copy runs without
+today_override, plus chart-render checks; stock_sync and telegram stop on hard-coded ids 10/11), and make
+`test_sync.py` run on mock data without arguments (or skip with a reason when no folder is given).
+
+**Uncertain / notes:**
+- The fixture has no company with a Stock-in-Hand ledger, so the ledger-sourced opening-stock path is only tested on
+  real books. Adding such a company to `tools/make_fixture_db.py` would cover it (changes the fixture digest);
+  left for the owner to decide, not blocking.
+- `test_mgmt`'s widened balance-sheet check (accepts openings + opening stock) cannot be confirmed on real books here;
+  the old condition is still accepted, so real-book results cannot get worse.
 
 ## 2026-12-03 UTC – P0-3 Synthetic books (done)
 
