@@ -8,11 +8,64 @@ Newest entry at the top. Each unattended run adds one entry.
 |---|---|
 | P0-1 Baseline report | done (2 Dec 2026) |
 | P0-2 Mock Tally item lines | done (3 Dec 2026) |
-| P0-3 … P1-7 | not started |
+| P0-3 Synthetic books | done (3 Dec 2026) |
+| P0-4 … P1-7 | not started |
 
 ## Blocked / questions
 
 (none yet)
+
+## 2026-12-03 UTC – P0-3 Synthetic books (done)
+
+**What changed:**
+- New `tools/make_fixture_db.py [out.db]` (default `app/data/fixture_books.db`, git-ignored). Generates three
+  companies with a fixed seed and runs them through the **real** `tally_sync.SyncEngine` against the mock Tally:
+  `backfill` → edits in "Tally" (2 vouchers altered, 3 deleted, 1 added; Acme only) → `incremental` → `deep_check`
+  (re-pulls Sep 2026) → `fetch_closing_stock` for every month-end up to today. Prints row counts / sums per table and
+  a digest. Build takes ~2 s.
+  - **Acme Trading Private Limited**: books from 1 Apr 2024, entries to 20 Nov 2026 (32 months, ~3,500 vouchers).
+  - **Alpha Plywood**: books start this FY (1 Apr 2026), last entry 19 Nov 2026.
+  - **Beta Infra**: stale, last entry 14 Aug 2026 (brief shows "stale_days" 98).
+  - Each has: 12 customers (one sub-group "Sundry Debtors - Retail") with pay lags from 8 days to never → bills in
+    every bucket 0-30 … 180+; 6 suppliers; a customer advance (Nu Projects) and a supplier advance (Omicron
+    Machinery); cash; two banks; a CC account (Bank OD A/c); an FD with quarterly interest; a mutual fund
+    (investments); term loan with EMIs; unsecured loan from "Owner Person"; CGST/SGST/IGST in/out with monthly set-off
+    and payment; direct and indirect expenses (one deliberate Oct 2026 repairs spike); depreciation each 31 Mar;
+    sales / GST sales / purchases with item lines; credit and debit notes with item lines; a cancelled invoice;
+    opening balances incl. opening stock (P&L opening balances the trial balance); bills master with credit periods;
+    month-end closing stock values served as the Stock-in-Hand group balance.
+  - "Today" is fixed at 2026-11-20 (`TODAY` in the script; use `today_override: "2026-11-20"` in config).
+- `app/_tests/mock_tally.py` (test helper): `MultiBook` (several companies in one mock Tally; company list shows all,
+  other requests routed by `SVCURRENTCOMPANY`) and replies to the closing-stock request (`MisStkRpt`) from
+  `Book.stock`. Single-book behaviour is unchanged (`company_xml` now built from `company_elem`).
+
+**Done-check:**
+- Two runs print byte-identical counts and sums (digest `26ff83afaa94cfc2`, checked with `diff`; also identical
+  for a different output path). Totals: 3 companies, 192 ledgers, 6,571 vouchers, 19,870 entries,
+  6,980 item lines, 365 bills, 72 closing-stock values.
+- Started a copy of the app (`--no-browser --no-sync`, `db_path` = fixture, `today_override` 2026-11-20) and called
+  every endpoint the `/v2` page uses (overview, brief, alerts, movers, parties rec/pay + lists + advances tabs,
+  party panel, ledger, mgmt, IS, BS, stock, ratios, forecast, aging, attention, list for each position, bridge,
+  drill, sample questions, ask) for `c=all,1,2,3`: all return data; every `positions` entry (cash_bank, od,
+  receivables, customer/supplier advances, payables, loans, taxes, fixed assets, investments, capital, FDs) is
+  non-empty. Remaining empty lists are genuine (e.g. no depreciation yet in the current FY, no income-tax ledger,
+  no negative forecast weeks).
+- For information: `test_sample_questions.py` pointed at that server (ids 1 / all / 1,2 / 3 / 2, today 2026-11-20)
+  → **780/780 asks answered**. (Not committed; adapting tests is P0-4.)
+
+**Tests (full command from WORKPLAN.md):** 11 files exit 0, 5 non-zero — identical to the P0-2 result per file
+(night, stock_sync, telegram need real books; sample_questions, ux need the running dashboard; sync needs CLI args).
+
+**Next:** P0-4 – make `MIS_TEST_DB` default to the fixture and adapt tests that hard-code real company ids
+(e.g. `test_sample_questions` uses ids 11 / 9; on the fixture: 1 = Acme, 2 = Alpha Plywood (new FY), 3 = Beta Infra
+(stale)).
+
+**Uncertain / notes:**
+- WORKPLAN says "about 24 months"; Acme and Beta Infra start 1 Apr 2024 (32 months) so that last FY and this FY are
+  both complete comparisons. Easy to shorten (`COMPANIES` in the script) if the owner prefers.
+- The fixture's `last_sync` timestamps are real wall-clock times (set by the sync engine), so they differ per build;
+  they are not part of the printed sums. Snapshot tests (P0-5) must drop them as volatile fields.
+- `test_sync.py` still needs a folder of captured responses; the fixture does not change that.
 
 ## 2026-12-03 UTC – P0-2 Fix the mock Tally item lines (done)
 
