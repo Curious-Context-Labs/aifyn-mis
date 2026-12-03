@@ -14,6 +14,8 @@ import json, os, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time, u
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 sys.path.insert(0, APP)
+sys.path.insert(0, HERE)
+import books                         # test books: real ones if present, else the synthetic books
 RES = {"pass": 0, "fail": 0, "fails": []}
 
 
@@ -34,10 +36,13 @@ COPY = os.path.join(WORK, "app")
 shutil.copytree(APP, COPY, ignore=shutil.ignore_patterns("data", "models", "_backup*", "tally_exports", "__pycache__", "_tests", "*.log"))
 os.makedirs(os.path.join(COPY, "data"))
 DB = os.path.join(COPY, "data", "mis_warehouse.db")
-shutil.copy2(os.environ.get("MIS_TEST_DB") or os.path.join(APP, "data", "mis_warehouse.db"), DB)
+shutil.copy2(books.DB, DB)
+if books.IS_FIXTURE:                 # the synthetic books carry month-end stock fetched from "Tally"; this test starts
+    with sqlite3.connect(DB) as _c:  # from books without stock values, as the real books have, and adds its own
+        _c.execute("DELETE FROM closing_stock")
 PORT = free_port()
 cfg = json.load(open(os.path.join(APP, "config.json"), encoding="utf-8"))
-cfg.update(server_port=PORT, db_path=DB, auto_sync_minutes=0, stock_edit_enabled=True)
+cfg.update(server_port=PORT, db_path=DB, auto_sync_minutes=0, stock_edit_enabled=True, **books.config_extra())
 json.dump(cfg, open(os.path.join(COPY, "config.json"), "w"), indent=1)
 BASE = f"http://127.0.0.1:{PORT}"
 
@@ -77,16 +82,17 @@ try:
         cos = [r[0] for r in c.execute("SELECT id FROM companies ORDER BY id")]
         PRE = c.execute("SELECT COUNT(*) FROM closing_stock").fetchone()[0]     # the PC's own entries (e.g. Veya) stay untouched
         check("setup:no stock entries for the two test companies before the test",
-              c.execute("SELECT COUNT(*) FROM closing_stock WHERE company_id IN (10, 11)").fetchone()[0] == 0)
-    A_, B_ = 11, 10                      # ALPHA PLYWOOD, Beta Infra and Energy (both have books this FY)
+              c.execute("SELECT COUNT(*) FROM closing_stock WHERE company_id IN (?, ?)", (books.cid("new_fy", 10), books.cid("main", 11))).fetchone()[0] == 0)
+    A_, B_ = books.cid("main", 11), books.cid("new_fy", 10)   # real: ALPHA PLYWOOD, Beta Infra and Energy; synthetic: Acme, Alpha Plywood (books this FY)
+    SA, SB, SAB = str(A_), str(B_), f"{A_},{B_}"
     VALS = {A_: {OPEN: 15000000, SEP: 18000000, OCT: 20000000}, B_: {OPEN: 5000000, SEP: 6000000, OCT: 6500000}}
 
     def mg(c, mode, month, v2=True):
         return get("/api/v2/mgmt" if v2 else "/api/mgmt", c=c, mode=mode, month=month)["headline"]["periods"]["cur"]["pl"]
 
     base = {c: {"oct": mg(c, "mom", MON_OCT), "ytd_oct": mg(c, "ytd", MON_OCT), "kpi": get("/api/overview", c=c, **{"from": f"{FY}-04-01", "to": today})["kpi"]}
-            for c in ("11", "10", "11,10", "all")}
-    check("setup:before entry, October P&L is before stock", not base["11"]["oct"]["gp_adjusted"])
+            for c in (SA, SB, SAB, "all")}
+    check("setup:before entry, October P&L is before stock", not base[SA]["oct"]["gp_adjusted"])
 
     # ---------------------------------------------------------------- enter stock (the Stock values page's API)
     for cid, vs in VALS.items():
@@ -94,14 +100,14 @@ try:
             check(f"enter:{cid} {d} = {v}", put_stock(cid, d, v).get("ok") is True)
 
     # both views read the same table through the same endpoint
-    st = get("/api/mgmt/stock", c="11,10", fy=FY)
+    st = get("/api/mgmt/stock", c=SAB, fy=FY)
     for co in st["companies"]:
         got = {r["date"]: (r["value"], r["source"]) for r in co["rows"] if r["value"] is not None}
         exp = {d: (float(v), "manual") for d, v in VALS[co["company_id"]].items()}
         check(f"panel:/api/mgmt/stock lists the entries for {co['name']}", got == exp, got)
 
     # ---------------------------------------------------------------- P&L (Statements in both views)
-    for c, chg_oct, chg_ytd in (("11", 2000000, 5000000), ("10", 500000, 1500000), ("11,10", 2500000, 6500000)):
+    for c, chg_oct, chg_ytd in ((SA, 2000000, 5000000), (SB, 500000, 1500000), (SAB, 2500000, 6500000)):
         o, y = mg(c, "mom", MON_OCT), mg(c, "ytd", MON_OCT)
         bo, by = base[c]["oct"], base[c]["ytd_oct"]
         check(f"pl:[{c}] October is stock-adjusted, change = {chg_oct}", o["gp_adjusted"] and abs(o["stock"]["change"] - chg_oct) < 1, o["stock"])
@@ -109,15 +115,15 @@ try:
         check(f"pl:[{c}] YTD to Oct net profit = before-stock + change", y["gp_adjusted"] and abs(y["net_profit"] - (by["net_profit"] + chg_ytd)) < 1)
         old = mg(c, "ytd", MON_OCT, v2=False)
         check(f"pl:[{c}] original view and new view give the same YTD-Oct profit", abs(old["net_profit"] - y["net_profit"]) < 0.01)
-    s1, s2, s12 = (mg(c, "ytd", MON_OCT)["net_profit"] for c in ("11", "10", "11,10"))
-    check("pl:11+10 total = Alpha + Beta", abs(s12 - (s1 + s2)) < 1, (s12, s1, s2))
-    isd = get("/api/v2/mgmt/is", c="11", mode="ytd", month=YTD_NOW)
+    s1, s2, s12 = (mg(c, "ytd", MON_OCT)["net_profit"] for c in (SA, SB, SAB))
+    check(f"pl:{A_}+{B_} total = Alpha + Beta", abs(s12 - (s1 + s2)) < 1, (s12, s1, s2))
+    isd = get("/api/v2/mgmt/is", c=SA, mode="ytd", month=YTD_NOW)
     stl = [l for l in isd.get("lines", []) if l.get("key") == "stock"]
     if YTD_NOW != MON_OCT:
         check("pl:FY-to-date to this month says 'stock known to 31 Oct' (link to that period)", stl and stl[0].get("cur_upto") == OCT, stl[0] if stl else isd.keys())
 
     # ---------------------------------------------------------------- new view's Today tiles (/api/overview kpi + monthly)
-    for c in ("11", "10", "11,10"):
+    for c in (SA, SB, SAB):
         ov = get("/api/overview", c=c, **{"from": f"{FY}-04-01", "to": today})
         ps = ov["kpi"]["profit_stock"]
         y = mg(c, "ytd", MON_OCT)
@@ -133,7 +139,7 @@ try:
     # ---------------------------------------------------------------- Ask bar / Telegram engine (qa3 via /api/v2/ask)
     def ask(q, c):
         return get("/api/v2/ask", q=q, c=c, **{"from": f"{FY}-04-01", "to": today, "period": "fy"})
-    for c in ("11", "11,10"):
+    for c in (SA, SAB):
         r = ask("profit in October", c)
         o = mg(c, "mom", MON_OCT)
         check(f"ask:[{c}] 'profit in October' is after closing stock and matches the P&L", "after closing stock" in r["headline"] and F(abs(o["net_profit"])) in r["headline"], r["headline"])
@@ -148,7 +154,7 @@ try:
     check("ask:[All] note says which companies have stock and how to complete it", "entered for" in (r.get("note") or "") and "enter 0" in (r.get("note") or ""), r.get("note"))
 
     # ---------------------------------------------------------------- ratios (both views use /api/.../mgmt/ratios)
-    R = {x["key"]: x for x in get("/api/v2/mgmt/ratios", c="11", mode="ytd", month=MON_OCT)["ratios"]}
+    R = {x["key"]: x for x in get("/api/v2/mgmt/ratios", c=SA, mode="ytd", month=MON_OCT)["ratios"]}
     check("ratios:inventory turnover worked out with the entered stock", R["s3_inv"]["cur"] is not None, R["s3_inv"])
     check("ratios:inventory days worked out with the entered stock", R["b_stockdays"]["cur"] is not None, R["b_stockdays"])
 
@@ -171,17 +177,17 @@ try:
 
     # ---------------------------------------------------------------- change is live (no restart) + precedence
     put_stock(A_, OCT, 21000000)
-    check("live:changing a value shows at once (no restart)", abs(mg("11", "mom", MON_OCT)["stock"]["change"] - 3000000) < 1)
+    check("live:changing a value shows at once (no restart)", abs(mg(SA, "mom", MON_OCT)["stock"]["change"] - 3000000) < 1)
     put_stock(A_, OCT, 20000000)
     with sqlite3.connect(DB) as c:      # a value 'fetched from Tally' for two dates
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
         c.execute("INSERT INTO closing_stock(company_id, as_of, source, value, note, updated_at) VALUES (?,?,?,?,?,?)", (A_, int(AUG.replace("-", "")), "tally", 17000000, "TEST", now))
         c.execute("INSERT INTO closing_stock(company_id, as_of, source, value, note, updated_at) VALUES (?,?,?,?,?,?)", (A_, int(OCT.replace("-", "")), "tally", 19000000, "TEST", now))
     put_stock(A_, SEP, 18000000)        # any save refreshes the figures
-    rows = {r["date"]: r for r in get("/api/mgmt/stock", c="11", fy=FY)["companies"][0]["rows"]}
+    rows = {r["date"]: r for r in get("/api/mgmt/stock", c=SA, fy=FY)["companies"][0]["rows"]}
     check("rule:entered value wins over a fetched one (31 Oct)", rows[OCT]["value"] == 20000000 and rows[OCT]["source"] == "manual" and rows[OCT]["tally"] == 19000000, rows[OCT])
     check("rule:fetched value used where nothing is entered (31 Aug)", rows[AUG]["value"] == 17000000 and rows[AUG]["source"] == "tally", rows[AUG])
-    check("rule:September P&L now stock-adjusted (Aug fetched, Sep entered)", mg("11", "mom", f"{FY}-09")["gp_adjusted"])
+    check("rule:September P&L now stock-adjusted (Aug fetched, Sep entered)", mg(SA, "mom", f"{FY}-09")["gp_adjusted"])
     with sqlite3.connect(DB) as c:
         c.execute("DELETE FROM closing_stock WHERE source='tally' AND note='TEST'")
 
@@ -227,20 +233,20 @@ try:
         with sync_playwright() as p:
             b = p.chromium.launch(executable_path=chrome, args=["--no-sandbox"]) if chrome else p.chromium.launch()
             pg = b.new_page(viewport={"width": 1400, "height": 1000})
-            pg.goto(BASE + "/v2?c=11,10"); pg.wait_for_timeout(3000)
+            pg.goto(BASE + f"/v2?c={SAB}"); pg.wait_for_timeout(3000)
             pg.click("text=Statements"); pg.wait_for_timeout(2000)
             pg.get_by_role("tab", name="Stock values").first.click(); pg.wait_for_timeout(2500)
             vis = pg.evaluate("()=>[...document.querySelectorAll('input[data-stin]')].filter(e=>e.offsetParent!==null).map(e=>[e.dataset.stin,e.value])")
             shot = os.path.join(WORK, "v2_stock_values.png"); pg.screenshot(path=shot, full_page=True)
             vals = dict(vis)
             check("page:new view's Stock values table is visible with the entered values",
-                  vals.get(f"11|{OCT}", "").replace(",", "") == "20000000" and vals.get(f"10|{OPEN}", "").replace(",", "") == "5000000", list(vals.items())[:4])
+                  vals.get(f"{A_}|{OCT}", "").replace(",", "") == "20000000" and vals.get(f"{B_}|{OPEN}", "").replace(",", "") == "5000000", list(vals.items())[:4])
             # enter one value in the new page and read it back through the original view's API
-            box = pg.locator(f'input[data-stin="11|{AUG}"]'); box.fill("1700000"); box.press("Enter"); pg.wait_for_timeout(2500)
-            rows = {r["date"]: r for r in get("/api/mgmt/stock", c="11", fy=FY)["companies"][0]["rows"]}
+            box = pg.locator(f'input[data-stin="{A_}|{AUG}"]'); box.fill("1700000"); box.press("Enter"); pg.wait_for_timeout(2500)
+            rows = {r["date"]: r for r in get("/api/mgmt/stock", c=SA, fy=FY)["companies"][0]["rows"]}
             check("page:a value typed in the new view reaches the original view's API", rows[AUG]["value"] == 1700000 and rows[AUG]["source"] == "manual", rows[AUG])
             put_stock(A_, AUG, None)
-            pg.goto(BASE + "/v2?c=11"); pg.wait_for_timeout(3000)
+            pg.goto(BASE + f"/v2?c={SA}"); pg.wait_for_timeout(3000)
             pg.get_by_text("Today", exact=True).first.click(); pg.wait_for_timeout(2500)     # the page remembers the last view
             pg.wait_for_selector("text=Profit ·", timeout=20000)
             tile = pg.evaluate("()=>{const b=[...document.querySelectorAll('button')].find(x=>/Profit ·/.test(x.innerText));return b?b.innerText:''}")
@@ -277,8 +283,8 @@ try:
     with sqlite3.connect(DB) as c:
         n = c.execute("SELECT COUNT(*) FROM closing_stock").fetchone()[0]
     check("cleanup:all test stock values removed (the PC's own entries kept)", n == PRE, (n, PRE))
-    after = mg("11", "mom", MON_OCT)
-    check("cleanup:figures back to the before-stock values", not after["gp_adjusted"] and abs(after["net_profit"] - base["11"]["oct"]["net_profit"]) < 0.01)
+    after = mg(SA, "mom", MON_OCT)
+    check("cleanup:figures back to the before-stock values", not after["gp_adjusted"] and abs(after["net_profit"] - base[SA]["oct"]["net_profit"]) < 0.01)
 finally:
     proc.terminate()
     try:
