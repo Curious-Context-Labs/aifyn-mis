@@ -10,11 +10,50 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-2 Mock Tally item lines | done (3 Dec 2026) |
 | P0-3 Synthetic books | done (3 Dec 2026) |
 | P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
-| P0-5 … P1-7 | not started |
+| P0-5 Snapshot tests | done (4 Dec 2026) |
+| P0-6 … P1-7 | not started |
 
 ## Blocked / questions
 
 (none yet)
+
+## 2026-12-04 UTC – P0-5 Snapshot tests (done)
+
+**What changed (tests only; no app code touched):**
+- New `app/_tests/test_snapshots.py` (pytest; also runs as a plain script like the other test files). It builds the
+  synthetic books fresh (`tools/make_fixture_db.py`, ~2 s) into a throw-away copy of `app/`, config: `today_override`
+  2026-11-20, `ollama` off, `voice` off, no auto-sync, Tally port = an unused port. Imports that copy's `mis.py`
+  in-process and serves it with `mis.MisServer` on a free port in a thread.
+- Calls, for company sets all / 1 (Acme) / 2 (Alpha Plywood) / 3 (Beta Infra) / 1,2 and periods mtd, lm, qtd, fy, lfy
+  (Performance/Statements/Ratios: mom, mom Oct, qtd, ytd, ytd Mar = last FY, ttm; cmp prev and ly), both `/api/*` and
+  `/api/v2/*`: overview, bridge, drill (10 metrics), list (13 kinds), aging, attention, mgmt, mgmt/is, mgmt/bs,
+  mgmt/ratios, mgmt/stock (default + FY 24/25/26), mgmt/forecast, sample_questions, search; `/api/ux/` brief, movers,
+  alerts (± since), parties (rec/pay), parties/list (tabs, sorts, search, paging), party (3 largest per side);
+  meta; ledger (largest receivable, payable, bank and expense account of each company, every period).
+- Asks 168 distinct questions (asserted ≥ 150) per company set via `/api/ask` and `/api/v2/ask`: `qa3.HELP`, the
+  Ideas catalogue of every set (what `test_sample_questions.py` asks), voice `index.json` texts, 54 Hinglish and 20
+  English variants; plus 10 period-dependent questions × 5 dashboard periods. 3,700+ replies in all.
+- Snapshots: `app/_tests/snapshots/*.json`, 87 files (one per company set × endpoint group, plus meta, ledger), one
+  reply per line, sorted keys. Removed before storing/comparing: `ms`, `pid`, `folder`, `last_sync`,
+  `last_full_sync`, `last_deep_sync`, `sync`, `tally_reachable`, `voice`, `db_mb`, `fetch`; date-times with a time of
+  day inside text (sync / fetch times) become `<time>`. To rewrite them: `MIS_SNAPSHOT_UPDATE=1` (only when a task
+  changes behaviour on purpose).
+- `requirements-dev.txt`: `pytest==8.3.4`.
+
+**Tests:** full command from WORKPLAN.md: **17 of 17 files exit 0** (16 + the new snapshot file; baseline 16/16).
+`python3 -m pytest _tests/test_snapshots.py -q`: **87 passed** (~21 s), twice in a row. Done-check: changing the
+"kab tak" rule in `qa3.LAST_ENTRY_RE` made 5 tests fail (the `__ask` file of every company set); reverted.
+
+**Next:** P0-6 – CI (GitHub Actions, Python 3.12, Ubuntu + Windows).
+
+**Uncertain / notes:**
+- The snapshots are 23 MB on disk (~2.6 MB compressed; most is the ratio sheets, ~90 KB per reply). Kept full coverage
+  as the task asks; if repo size matters, fewer ratio/statement combinations could be snapshotted.
+- Snapshots were made with Python 3.11 on Linux. Windows / Python 3.12 in CI (P0-6) might differ in float rounding or
+  ordering; if so P0-6 will record it rather than edit snapshots.
+- 12 of the questions currently get the generic help reply (e.g. "Closing stock", "Working capital", some Devanagari
+  voice texts, "<party name> balance" from HELP). The snapshot records today's behaviour; not changed.
+- Running the test from the plain-script loop runs it a second time next to the separate pytest command (~20 s).
 
 ## 2026-12-03 UTC – P0-4 DB-backed tests on synthetic books (part 2 of 2; task done)
 
