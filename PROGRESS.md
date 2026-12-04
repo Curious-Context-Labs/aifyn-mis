@@ -11,7 +11,7 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-3 Synthetic books | done (3 Dec 2026) |
 | P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
 | P0-5 Snapshot tests | done (4 Dec 2026) |
-| P0-6 CI | partial – workflow in place, not green; blocked on a decision (see Blocked / questions) |
+| P0-6 CI | partial – workflow in place, not green; still blocked on Q1 and Q2 (Windows test_night flake fixed 4 Dec) |
 | P1-1 … P1-7 | not started |
 
 ## Blocked / questions
@@ -37,6 +37,28 @@ On Windows with Python ≤ 3.12 the clock advances in ~15 ms steps, so two write
 version, and a cached answer from before the second write is served. (Python 3.13+ uses a precise clock on
 Windows, so the owner's 3.14 is less exposed.) Fixing it is an app change, e.g. a counter added to the version.
 Should a WORKPLAN task be added for it, or should Windows CI rerun once on failure / be advisory for now?
+(Update 4 Dec, 2nd run: the `test_night` item8 half of Q2 was a test-timing issue and is fixed. Only the
+`test_ratios` cache flake, which needs an app change, is still open.)
+
+## 2026-12-04 ~12:00 UTC – P0-6 CI (still partial; blocked on Q1 and the test_ratios half of Q2)
+
+**Owner answer?** None yet. WORKPLAN P0-6 is unchanged, and PR #1 has no reply to Q1 or Q2, so the snapshots and
+app code are left alone. P1-1 not started, because P0-6 is the first task that isn't done.
+
+**What changed (test only):** `app/_tests/test_night.py` item8 now sleeps 50 ms after `/brief off` before it takes
+`t1`. On Windows the clock moves in ~15 ms steps, so the bot's own reply ("Daily brief is off…") could carry the same
+timestamp as `t1` and be counted as a brief. The assertion is unchanged.
+
+**Tests:**
+- Local (Linux, Python 3.11): full command **17/17 files exit 0**; snapshots **87 passed** (same as baseline).
+  (`pytest` had to be installed from `requirements-dev.txt` first; without it the plain-script run of
+  `test_snapshots.py` exits 1.)
+- CI run 47327988771 (`ac16649`): **Ubuntu 16/17** (only the 3 Python 3.12 snapshot cases, Q1). **Windows 15/17**:
+  `test_night` now passes (0, 105 s); `test_ratios.test_fetch_stub_with_fake_tally` failed again (43000 != 1,
+  data_version clock collision, Q2), plus the same 3 snapshot cases. Before this run Windows was 14/17.
+
+**Next:** waiting on the owner for Q1 (how to handle snapshot float drift) and Q2 (a WORKPLAN task to fix
+`data_version`, or make Windows advisory). Then finish P0-6 and go on to P1-1.
 
 ## 2026-12-04 UTC – P0-6 CI (partial; blocked on Q1, Q2)
 
