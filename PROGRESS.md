@@ -11,7 +11,7 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-3 Synthetic books | done (3 Dec 2026) |
 | P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
 | P0-5 Snapshot tests | done (4 Dec 2026) |
-| P0-6 CI | partial – workflow in place, not green; still blocked on Q1 and Q2 (Windows test_night flake fixed 4 Dec) |
+| P0-6 CI | partial – workflow in place, not green; still blocked on Q1 and Q2 (no owner answer as of 4 Dec ~18:00 UTC) |
 | P1-1 … P1-7 | not started |
 
 ## Blocked / questions
@@ -39,6 +39,24 @@ Windows, so the owner's 3.14 is less exposed.) Fixing it is an app change, e.g. 
 Should a WORKPLAN task be added for it, or should Windows CI rerun once on failure / be advisory for now?
 (Update 4 Dec, 2nd run: the `test_night` item8 half of Q2 was a test-timing issue and is fixed. Only the
 `test_ratios` cache flake, which needs an app change, is still open.)
+
+## 2026-12-04 ~18:00 UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
+
+**Owner answer?** None. WORKPLAN.md is unchanged since 2 Dec (P0-6 text the same), and PR #1 has no new comment
+or review since 07:38 UTC. So per the rules nothing was changed: no snapshot re-record, no app change, P1-1 not started.
+
+**What changed:** PROGRESS.md only (this entry). No code or test changes.
+
+**Tests:** not re-run locally (no code changed since the last entry: 17/17 files exit 0 and 87 snapshots passed on
+Python 3.11). CI on `4bc8687` (runs 47330533927 and 47330542680, push + PR):
+- Ubuntu: 16/17 in both runs; only the 3 Python 3.12 snapshot cases (Q1).
+- Windows: 15/17 in both runs; `test_ratios.test_fetch_stub_with_fake_tally` (43000.0 != 1.0) failed in **both**
+  runs, plus the 3 snapshot cases. So the Q2 `data_version` clock collision now shows on every Windows run lately,
+  not just once in a while; `test_night` passed in both.
+
+**Next:** unchanged. The owner decides Q1 (recommended: re-record the snapshots on Python 3.12) and Q2 (a WORKPLAN task
+to make `data_version` change on every write, e.g. a counter added to it, or make Windows CI advisory). Say it
+in WORKPLAN P0-6 and the next run will do it and then finish P0-6.
 
 ## 2026-12-04 ~12:00 UTC – P0-6 CI (still partial; blocked on Q1 and the test_ratios half of Q2)
 
