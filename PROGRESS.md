@@ -11,11 +11,60 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-3 Synthetic books | done (3 Dec 2026) |
 | P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
 | P0-5 Snapshot tests | done (4 Dec 2026) |
-| P0-6 … P1-7 | not started |
+| P0-6 CI | partial – workflow in place, not green; blocked on a decision (see Blocked / questions) |
+| P1-1 … P1-7 | not started |
 
 ## Blocked / questions
 
-(none yet)
+**Q1 (P0-6): snapshots differ by 1–2 paisa on Python 3.12+. Which way?** The snapshots were recorded with
+Python 3.11. From 3.12 on, Python's built-in `sum()` of floats uses compensated (Neumaier) summation, so on
+3.12 (CI) and 3.14 (the owner's PC) 14 values in 3 snapshot files come out slightly different, e.g.
+`all__overview` taxes `neg_total` 416150.3400000001 → 416150.34; `c2__forecast` / `c2__ux_parties` weekly
+collections 553451.77 → 553451.78, 476291.38 → 476291.39, receivables `next4.total` 1543961.6 → 1543961.62.
+No app code changed; it is the interpreter. Same result on Ubuntu and Windows, and locally with python3.12.
+Options (I did not pick one, because the rules say snapshots change only when a task says so):
+  a) **Recommended:** re-record the snapshots once with Python 3.12 (`MIS_SNAPSHOT_UPDATE=1`), because the owner
+     runs 3.14, which behaves like 3.12. Local runs on 3.11 would then show these 3 files as different.
+  b) Compare numbers in the snapshot test with a 0.01 tolerance (works on every Python, but slightly looser test).
+  c) Run CI on Python 3.11 instead of 3.12 (WORKPLAN says 3.12).
+Reply by editing WORKPLAN P0-6 (e.g. "re-record snapshots on 3.12") and the next run will do it.
+
+**Q2 (P0-6): intermittent failures on the Windows runner, probably a real Windows bug in the app.** Run 3:
+`test_ratios.test_fetch_stub_with_fake_tally` (after a manual stock value is saved, the old value 43000 is still
+returned) and `test_night` item8 "/brief off stops it for that person only". Both passed in run 2, and both pass every
+time on Ubuntu. Likely cause of the first: `warehouse.py` sets the cache key `data_version` to `repr(time.time())`.
+On Windows with Python ≤ 3.12 the clock advances in ~15 ms steps, so two writes close together can get the same
+version, and a cached answer from before the second write is served. (Python 3.13+ uses a precise clock on
+Windows, so the owner's 3.14 is less exposed.) Fixing it is an app change, e.g. a counter added to the version.
+Should a WORKPLAN task be added for it, or should Windows CI rerun once on failure / be advisory for now?
+
+## 2026-12-04 UTC – P0-6 CI (partial; blocked on Q1, Q2)
+
+**What changed:**
+- New `.github/workflows/tests.yml`: on push to `dev`, on PRs, and by hand (workflow_dispatch). Matrix Ubuntu + Windows,
+  Python 3.12. Installs `requirements-dev.txt` and builds the synthetic books (`tools/make_fixture_db.py`). Runs the full
+  test command, which reports every file's exit code, prints the end of each failing file's output and fails the job
+  if any file fails. Then runs `pytest _tests/test_snapshots.py -q`. Logs are uploaded on failure.
+  `PYTHONIOENCODING=utf-8` (logs are redirected to files, and Windows would otherwise use cp1252 and fail on "₹").
+  `core.autocrlf false` so Windows checks out the same bytes. No secrets used. `.gitignore`: `_ci_logs/`.
+- `app/_tests/test_night.py`: two `open()` calls on the Sheet mock's state file now pass `encoding="utf-8"`
+  (failed on Windows: cp1252 default). Test-only fix; no assertion changed.
+
+**Tests:**
+- Local (Linux, Python 3.11): full command **17/17 files exit 0**; snapshots **87 passed** (same as baseline).
+- CI run 47288015917 (last): **Ubuntu 16/17** (only `test_snapshots` fails: 3 of 87, see Q1). **Windows 14/17**
+  (`test_snapshots` 3 of 87 as on Ubuntu; `test_ratios` 1 failure and `test_night` 225/226, both intermittent, see Q2).
+  Run 47285549365 before it: Windows `test_ratios` passed; `test_night` failed on the encoding bug (fixed since).
+- Done-check "workflow green on dev" **not met**, so the task is not done.
+
+**Next:** after the owner answers Q1 (and Q2), finish P0-6: apply the chosen snapshot option and re-check CI.
+Then P1-1.
+
+**Uncertain / notes:**
+- `test_telegram` takes ~330 s on Linux and Windows (it sits waiting most of the time), and `test_night` ~85 s.
+  On Windows, several HTTP tests take 40–150 s. The job timeout is 40 min, and a whole run takes ~15 min.
+- The full test command runs `test_snapshots.py` as a plain script as well as through pytest (as before), so a
+  snapshot failure shows twice.
 
 ## 2026-12-04 UTC – P0-5 Snapshot tests (done)
 
