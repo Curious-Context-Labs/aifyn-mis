@@ -115,7 +115,7 @@ class Sheet:
 
     @property
     def table(self):
-        st = json.load(open(self.state)) if os.path.exists(self.state) else {"rows": []}
+        st = json.load(open(self.state, encoding="utf-8")) if os.path.exists(self.state) else {"rows": []}
         rows = [r for r in st["rows"] if any(v not in ("", None) for v in r)]
         return rows
 
@@ -684,7 +684,7 @@ try:
     old_conv = [x for x in SH.rows if x[5] == "old question two days ago"]
     check("t248:old rows converted in place (date/time split, ms -> seconds)", old_conv and re.fullmatch(r"\d{2}-[A-Z][a-z]{2}-\d{4}", str(old_conv[0][0])) and old_conv[0][9] == 0.0, old_conv[:1])
     # an old 'Person #1' row like on the PC; Rebuild replaces it with today's labels
-    st_ = json.load(open(SH.state)); st_["rows"].append(["20-Nov-2026", "10:00:00", "Person #1", "", "telegram", "legacy row", "", "", "yes", 0, ""]); json.dump(st_, open(SH.state, "w"))
+    st_ = json.load(open(SH.state, encoding="utf-8")); st_["rows"].append(["20-Nov-2026", "10:00:00", "Person #1", "", "telegram", "legacy row", "", "", "yes", 0, ""]); json.dump(st_, open(SH.state, "w"))
     rb = jpost("/api/owner/sheet-rebuild", {})
     check("t248:Rebuild needs confirmation", not rb.get("ok"), rb)
     rb = jpost("/api/owner/sheet-rebuild", {"confirm": True})
