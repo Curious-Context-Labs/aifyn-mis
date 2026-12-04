@@ -45,6 +45,7 @@ jobs:
       - name: Full test command
         working-directory: app
         run: |
+          set +e   # run every file and report all exit codes (Actions runs bash with -e)
           mkdir -p ../_ci_logs
           failed=0
           for t in _tests/test_*.py; do
