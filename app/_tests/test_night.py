@@ -887,6 +887,7 @@ try:
     check("item8:sent once per slot (no repeat 30 min later)", n2 == 0, n2)
     check("item8:no brief outside the window (8 am)", bot.brief_tick(dt.datetime.combine(TODAY, dt.time(8, 0))) == 0)
     bot.on_text(BB, BB, "/brief off")
+    time.sleep(0.05)  # Windows clock ticks ~15 ms: keep the "/brief off" reply itself out of outbox(BB, t1)
     t1 = time.time()
     tom = dt.datetime.combine(TODAY + dt.timedelta(days=1), dt.time(9, 10))
     n3 = bot.brief_tick(tom)
