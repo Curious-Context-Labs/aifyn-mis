@@ -11,34 +11,32 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-3 Synthetic books | done (3 Dec 2026) |
 | P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
 | P0-5 Snapshot tests | done (4 Dec 2026) |
-| P0-6 CI | partial – workflow in place, not green; still blocked on Q1 and Q2 (no owner answer as of 5 Dec UTC, 3rd run) |
+| P0-6 CI | partial – Q1/Q2 answered and applied (5 Dec); waiting for CI to go green on `dev` |
 | P1-1 … P1-7 | not started |
 
 ## Blocked / questions
 
-**Q1 (P0-6): snapshots differ by 1–2 paisa on Python 3.12+. Which way?** The snapshots were recorded with
-Python 3.11. From 3.12 on, Python's built-in `sum()` of floats uses compensated (Neumaier) summation, so on
-3.12 (CI) and 3.14 (the owner's PC) 14 values in 3 snapshot files come out slightly different, e.g.
-`all__overview` taxes `neg_total` 416150.3400000001 → 416150.34; `c2__forecast` / `c2__ux_parties` weekly
-collections 553451.77 → 553451.78, 476291.38 → 476291.39, receivables `next4.total` 1543961.6 → 1543961.62.
-No app code changed; it is the interpreter. Same result on Ubuntu and Windows, and locally with python3.12.
-Options (I did not pick one, because the rules say snapshots change only when a task says so):
-  a) **Recommended:** re-record the snapshots once with Python 3.12 (`MIS_SNAPSHOT_UPDATE=1`), because the owner
-     runs 3.14, which behaves like 3.12. Local runs on 3.11 would then show these 3 files as different.
-  b) Compare numbers in the snapshot test with a 0.01 tolerance (works on every Python, but slightly looser test).
-  c) Run CI on Python 3.11 instead of 3.12 (WORKPLAN says 3.12).
-Reply by editing WORKPLAN P0-6 (e.g. "re-record snapshots on 3.12") and the next run will do it.
+None open. (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
 
-**Q2 (P0-6): intermittent failures on the Windows runner, probably a real Windows bug in the app.** Run 3:
-`test_ratios.test_fetch_stub_with_fake_tally` (after a manual stock value is saved, the old value 43000 is still
-returned) and `test_night` item8 "/brief off stops it for that person only". Both passed in run 2, and both pass every
-time on Ubuntu. Likely cause of the first: `warehouse.py` sets the cache key `data_version` to `repr(time.time())`.
-On Windows with Python ≤ 3.12 the clock advances in ~15 ms steps, so two writes close together can get the same
-version, and a cached answer from before the second write is served. (Python 3.13+ uses a precise clock on
-Windows, so the owner's 3.14 is less exposed.) Fixing it is an app change, e.g. a counter added to the version.
-Should a WORKPLAN task be added for it, or should Windows CI rerun once on failure / be advisory for now?
-(Update 4 Dec, 2nd run: the `test_night` item8 half of Q2 was a test-timing issue and is fixed. Only the
-`test_ratios` cache flake, which needs an app change, is still open.)
+## 2026-12-05 (owner answer) UTC – P0-6 CI (Q1 and Q2 applied; waiting for CI)
+
+**Owner answer:** in the session the owner said "go with your recommendations on both". Recorded in WORKPLAN P0-6.
+
+**What changed:**
+- Q2: `warehouse.py` new `Warehouse.bump_data_version()`. It uses the time as before, and when the time repeats
+  (Windows clock ~15 ms steps) it adds `#1`, `#2`, …, so the cache version changes on every write. It replaces the
+  5 `kv_set("data_version", repr(time.time()))` calls in `warehouse.py` and 1 in `mis.py`. The version is only
+  a cache key (`analytics.Analytics.version`), so no figure changes. New test
+  `test_ratios.TestDataVersion` fakes a frozen clock and checks 3 writes give 3 versions.
+- Q1: snapshots re-recorded with Python 3.12 (`MIS_SNAPSHOT_UPDATE=1`). Checked value by value: exactly the
+  14 values in 3 files listed in Q1 (`all__overview` taxes `neg_total`; `c2__forecast`, `c2__ux_parties`
+  weeks / `next4` / `later_3m` 1–2 paisa). `c1__mgmt_ratios` and `c1-2__mgmt_ratios` are rewritten too, but only
+  `-0.0` → `0.0` in one comparison value (equal numbers; the test passed either way).
+- Local runs on Python 3.11 will now show the 3 files as different (expected, option a).
+
+**Tests (local, Linux, Python 3.13):** full command **17/17 files exit 0**; snapshots **87 passed**.
+
+**Next:** check CI on `dev` (Ubuntu + Windows, Python 3.12). If it's green, mark P0-6 done and go on to P1-1.
 
 ## 2026-12-05 (3rd run) UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
 
