@@ -65,7 +65,7 @@ def _ledger_fix_once():
                 print(f"[mis] {c['name']}: merged {n} ledger(s) stored twice after a rename in Tally", flush=True)
         except Exception as e:
             print("[mis] ledger repair skipped:", c.get("name"), e, flush=True)
-    WH.kv_set("ledger_fix", "cc-dedupe-1"); WH.kv_set("data_version", repr(time.time()))
+    WH.kv_set("ledger_fix", "cc-dedupe-1"); WH.bump_data_version()
 
 
 _ledger_fix_once()

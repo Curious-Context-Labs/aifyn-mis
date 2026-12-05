@@ -508,7 +508,7 @@ class Warehouse:
             c.commit()
         if stop_sync:
             self.set_excluded(self.excluded() + [name])
-        self.kv_set("data_version", repr(time.time()))      # every cached answer is dropped
+        self.bump_data_version()      # every cached answer is dropped
         return {"name": name, "backup": bpath, "rows": rows}
 
     def kv_get(self, k, default=None):
@@ -519,6 +519,16 @@ class Warehouse:
         with self.write_lock:
             self.conn().execute("INSERT OR REPLACE INTO kv(k,v) VALUES (?,?)", (k, str(v)))
             self.conn().commit()
+
+    def bump_data_version(self):
+        """Give the data a new version so every cached answer is dropped. The time alone can repeat
+        (the Windows clock moves in ~15 ms steps), so a repeat gets a counter added: the version always changes."""
+        with self.write_lock:
+            old = self.kv_get("data_version", "")
+            v = repr(time.time())
+            if old == v or old.startswith(v + "#"):
+                v += "#" + str(int(old.partition("#")[2] or 0) + 1)
+            self.kv_set("data_version", v)
 
     # -------------------------------------------------- closing stock store
     def stock_rows(self, cids):
@@ -538,7 +548,7 @@ class Warehouse:
                 c.execute("INSERT OR REPLACE INTO closing_stock(company_id, as_of, source, value, note, updated_at) VALUES (?,?,?,?,?,?)",
                           (cid, as_of, source, float(value), note or "", dt.datetime.now().isoformat(timespec="seconds")))
             c.commit()
-        self.kv_set("data_version", repr(time.time()))   # every P&L / balance sheet figure may change
+        self.bump_data_version()   # every P&L / balance sheet figure may change
 
     def log(self, cid, kind, detail="", ms=0, nbytes=0, vouchers=0):
         with self.write_lock:
@@ -598,7 +608,7 @@ class Warehouse:
             c.commit()
         self.dedupe_ledgers(cid)
         changed = self.reclassify(cid)
-        self.kv_set("data_version", repr(time.time()))   # opening balances feed every balance: drop cached answers
+        self.bump_data_version()   # opening balances feed every balance: drop cached answers
         return len(rows), changed
 
     def dedupe_ledgers(self, cid):
@@ -859,7 +869,7 @@ class Warehouse:
         with self.write_lock:
             self.conn().executemany("INSERT OR REPLACE INTO inv_months VALUES (?,?,?)", [(cid, ym, now) for ym in yms])
             self.conn().commit()
-        self.kv_set("data_version", repr(time.time()))
+        self.bump_data_version()
 
     def inv_months(self, cid):
         return {r[0] for r in self.q("SELECT ym FROM inv_months WHERE company_id=?", (cid,))}
@@ -959,7 +969,7 @@ class Warehouse:
             except Exception:
                 c.execute("ROLLBACK")
                 raise
-        self.kv_set("data_version", repr(time.time()))
+        self.bump_data_version()
 
     def month_counts(self, cid):
         return {r[0]: (r[1], r[2]) for r in self.q(

@@ -56,6 +56,25 @@ class TestPure(unittest.TestCase):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+class TestDataVersion(unittest.TestCase):
+    def test_version_changes_even_when_clock_repeats(self):
+        """Windows clock moves in ~15 ms steps: two writes in one tick must still drop cached answers."""
+        d = tempfile.mkdtemp()
+        try:
+            wh = W.Warehouse(os.path.join(d, "v.db"))
+            real = W.time.time
+            W.time.time = lambda: 1000.5
+            try:
+                seen = []
+                for _ in range(3):
+                    wh.bump_data_version(); seen.append(wh.kv_get("data_version"))
+            finally:
+                W.time.time = real
+            self.assertEqual(len(set(seen)), 3, seen)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 @unittest.skipUnless(os.path.exists(DB), "no warehouse")
 class TestBooks(unittest.TestCase):
     @classmethod
