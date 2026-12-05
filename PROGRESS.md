@@ -12,11 +12,37 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
 | P0-5 Snapshot tests | done (4 Dec 2026) |
 | P0-6 CI | done (5 Dec 2026) |
-| P1-1 … P1-7 | not started |
+| P1-1 Package and config | done (5 Dec 2026) |
+| P1-2 … P1-7 | not started |
 
 ## Blocked / questions
 
 None open. (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-05 (evening run) UTC – P1-1 Package and config (done)
+
+**What changed** (commit `59cec04`):
+- `pyproject.toml`: name `aifyn-mis`, version 0.1.0, Python >= 3.10, `dependencies = []` (core app is standard
+  library only). Optional extras `voice` / `charts` copy `requirements.txt`; `dev` copies the exact pin in
+  `requirements-dev.txt` (`pytest==8.3.4`). setuptools package `app` with its html/json/csv/gs/txt/md/bat files.
+  No `[tool.pytest]` section on purpose (it would move pytest's rootdir for `python -m pytest` run from `app/`).
+- `app/__init__.py`: puts `app/` on `sys.path` (same as `mis.py` already does) so the modules' plain-name imports
+  (`import warehouse`) work under `import app.mis`. Nothing else runs; importing starts no threads.
+- New test `app/_tests/test_package.py` (unittest): pyproject metadata, and `import app, app.qa3, app.warehouse,
+  app.mis` in a throw-away copy of `app/` (importing `mis` opens the files in `data/`).
+- Entry points unchanged: `OPEN MIS.bat`, `OPEN MIS NEW.bat`, `app/*.bat` and `py mis.py` all still `cd` into `app/`
+  and run `mis.py` as a script. No app code was edited.
+
+**Tests (local, Linux, Python 3.13):** full command **18/18 files exit 0** (17 before + `test_package.py`);
+snapshots **87 passed**. Manual: `python3 mis.py --no-browser --no-sync` serves `/` (200) and `/v2` (200).
+The full test command in WORKPLAN.md is a glob, so it picks up the new file without a change.
+
+**Uncertain:** "pinned requirements": `requirements-dev.txt` was already exact. `requirements.txt` has only the
+optional extras faster-whisper / matplotlib (not in WORKPLAN's allowed list, and `install_voice.py` installs them
+unpinned with `--upgrade`), so I left them as minimum versions rather than guess pins that might not have wheels for
+the owner's Python 3.14. FastAPI / uvicorn / pydantic get exact pins in P1-3, when they are first used.
+
+**Next:** P1-2 Split `mis.py`.
 
 ## 2026-12-05 (owner answer) UTC – P0-6 CI (done)
 
