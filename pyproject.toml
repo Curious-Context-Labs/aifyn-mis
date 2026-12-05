@@ -1,0 +1,28 @@
+# AiFyn MIS Tool ("MIS Tool by AiFyn") - package metadata (WORKPLAN P1-1).
+# The tool is still started from app/ with "OPEN MIS.bat" or "py mis.py"; nothing here changes that.
+# The core app needs only the Python standard library.
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aifyn-mis"
+version = "0.1.0"
+description = "MIS Tool by AiFyn: local, read-only management MIS for businesses on TallyPrime"
+readme = "README_FOR_DEVELOPER.md"
+requires-python = ">=3.10"
+dependencies = []            # standard library only (see requirements.txt)
+
+[project.optional-dependencies]
+# Same as requirements.txt (optional extras; "INSTALL TELEGRAM VOICE.bat" installs them itself).
+voice = ["faster-whisper>=1.0.0"]
+charts = ["matplotlib>=3.8.0"]
+# Same as requirements-dev.txt (exact pins).
+dev = ["pytest==8.3.4"]
+
+[tool.setuptools]
+packages = ["app"]           # app/ is the package; app/_tests and app/data are not shipped
+
+[tool.setuptools.package-data]
+app = ["*.html", "*.json", "*.csv", "*.gs", "*.txt", "*.md", "*.bat"]
