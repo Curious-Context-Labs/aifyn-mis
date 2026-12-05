@@ -11,7 +11,7 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-3 Synthetic books | done (3 Dec 2026) |
 | P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
 | P0-5 Snapshot tests | done (4 Dec 2026) |
-| P0-6 CI | partial – workflow in place, not green; still blocked on Q1 and Q2 (no owner answer as of 4 Dec ~18:00 UTC) |
+| P0-6 CI | partial – workflow in place, not green; still blocked on Q1 and Q2 (no owner answer as of 5 Dec UTC) |
 | P1-1 … P1-7 | not started |
 
 ## Blocked / questions
@@ -39,6 +39,20 @@ Windows, so the owner's 3.14 is less exposed.) Fixing it is an app change, e.g. 
 Should a WORKPLAN task be added for it, or should Windows CI rerun once on failure / be advisory for now?
 (Update 4 Dec, 2nd run: the `test_night` item8 half of Q2 was a test-timing issue and is fixed. Only the
 `test_ratios` cache flake, which needs an app change, is still open.)
+
+## 2026-12-05 UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
+
+**Owner answer?** None. WORKPLAN.md is unchanged since 2 Dec. PR #1's newest comment is from 4 Dec 07:38 UTC and there are
+no reviews. So nothing was changed, and P1-1 was not started (P0-6 is still the first task that isn't done).
+
+**What changed:** PROGRESS.md only (this entry and the Status row).
+
+**Tests:** not re-run (no code changed since `4bc8687`; last local result 17/17 files exit 0 and 87 snapshots passed on
+Python 3.11). Latest CI on `069d816` (runs 47378121662 / 47378114138): failure, the same Q1 snapshot cases on both OSes
+and the Q2 `test_ratios` cache flake on Windows.
+
+**Next:** the owner answers Q1 and Q2 in WORKPLAN P0-6 (see "Blocked / questions"). The next run then applies the answer,
+finishes P0-6 and moves on to P1-1.
 
 ## 2026-12-04 ~18:00 UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
 
