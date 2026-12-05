@@ -54,6 +54,9 @@ equals stored output.
 **P0-6 CI.** GitHub Actions workflow: Python 3.12 on Ubuntu and Windows, builds the fixture, runs the full test
 command and the snapshot tests on every push to `dev` and on PRs.
 *Done when:* the workflow is green on `dev`.
+*Owner decision (5 Dec 2026, Q1/Q2):* re-record the snapshots once with Python 3.12 (`MIS_SNAPSHOT_UPDATE=1`;
+3.12+ sums floats more precisely, 1–2 paisa differences). Fix `data_version` so it changes on every write (add a
+counter when the clock repeats; Windows clock ~15 ms steps served stale cached answers).
 
 ## Phase 1 – restructure (snapshot tests must stay green after every commit)
 
