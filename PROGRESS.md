@@ -11,14 +11,14 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-3 Synthetic books | done (3 Dec 2026) |
 | P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
 | P0-5 Snapshot tests | done (4 Dec 2026) |
-| P0-6 CI | partial – Q1/Q2 answered and applied (5 Dec); waiting for CI to go green on `dev` |
+| P0-6 CI | done (5 Dec 2026) |
 | P1-1 … P1-7 | not started |
 
 ## Blocked / questions
 
 None open. (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
 
-## 2026-12-05 (owner answer) UTC – P0-6 CI (Q1 and Q2 applied; waiting for CI)
+## 2026-12-05 (owner answer) UTC – P0-6 CI (done)
 
 **Owner answer:** in the session the owner said "go with your recommendations on both". Recorded in WORKPLAN P0-6.
 
@@ -36,7 +36,10 @@ None open. (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the 
 
 **Tests (local, Linux, Python 3.13):** full command **17/17 files exit 0**; snapshots **87 passed**.
 
-**Next:** check CI on `dev` (Ubuntu + Windows, Python 3.12). If it's green, mark P0-6 done and go on to P1-1.
+**CI on `8bfdad4`:** run 47516504241 (push) and 47516509041 (PR): **all 4 jobs green**, Ubuntu and Windows,
+Python 3.12 (Windows ~16–22 min, Ubuntu ~7 min). Done-check "workflow green on `dev`" met.
+
+**Next:** P1-1 Package and config.
 
 ## 2026-12-05 (3rd run) UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
 
