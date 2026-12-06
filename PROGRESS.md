@@ -13,11 +13,42 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-5 Snapshot tests | done (4 Dec 2026) |
 | P0-6 CI | done (5 Dec 2026) |
 | P1-1 Package and config | done (5 Dec 2026) |
-| P1-2 … P1-7 | not started |
+| P1-2 Split `mis.py` | done (6 Dec 2026) |
+| P1-3 … P1-7 | not started |
 
 ## Blocked / questions
 
 None open. (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-06 UTC – P1-2 Split `mis.py` (done)
+
+**What changed** (commit `4939a32`): pure moves, no logic edits.
+- `app/mis.py` is now start-up only: `warm_up_loop`, `MisServer`, `who_is_on`, `stop_old_versions`, `main`
+  (1577 → **214 lines**). It still exposes `MisServer` and `Handler` (the snapshot test uses them).
+- New flat modules in `app/` (flat, like the other modules, so the plain-name imports and `pyproject.toml` need no change):
+  `web_core` (config, warehouse, analytics/mgmt/ratios/ux/parties objects, sync engine, `today`, request helpers,
+  `APP_ID`), `web_dashboard` (overview, ageing, meta, drill, list, attention), `web_mgmt` (management dashboard,
+  statements, ratios incl. v2, forecast, closing stock store), `web_voice`, `web_people` (access codes, WhatsApp
+  bot/channel/tunnel, activity-log answer text), `web_telegram` (Telegram bot, token store, `OWNER` object, admin
+  helpers), `web_owner` (owner settings, licence banner), `web_sync` (Companies page: Tally companies, remove company),
+  `web_handler` (the `Handler` class with every route).
+- Done by a script that copied line ranges of the old file; a second script checked that **all 94 top-level
+  statements are AST-identical** to the original and each lives in exactly one module (only `HERE` is defined in both
+  `mis.py` and `web_core.py`, same folder so same value). Objects are still created in the same order at start-up.
+  No module imports `mis` (so running `mis.py` as a script cannot build the objects twice).
+- `_tests/stress_endpoints.py` (manual timing script, not in the test command) now swaps the warehouse in
+  `web_core` / `web_dashboard` instead of `mis`.
+
+**Tests (local, Linux, Python 3.13):** baseline before the change 18/18 files exit 0, snapshots 87 passed. After:
+full command **18/18 files exit 0**; snapshots **87 passed, twice**. Manual smoke on the synthetic books:
+`/`, `/v2`, `/companies`, `/access`, `/owner-setup`, `/telegram-setup`, `/api/meta`, `/api/v2/overview`,
+`/api/telegram/status`, `/api/sync/status` all 200; unknown path 404; admin POST without `X-MIS` 403; foreign
+`Host` header 403; warm-up ran ("dashboard ready").
+
+**Uncertain:** module names (`web_*`) are my choice; P1-3 (FastAPI) will likely reshape `web_handler` anyway.
+Not run on Windows locally; CI will show it.
+
+**Next:** P1-3 FastAPI server.
 
 ## 2026-12-05 (evening run) UTC – P1-1 Package and config (done)
 
