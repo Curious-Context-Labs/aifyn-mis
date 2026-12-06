@@ -30,8 +30,12 @@ def migrate(c, folder=MIGRATIONS_DIR):
     done = {r[0] for r in c.execute("SELECT version FROM schema_version")}
     applied = []
     for f in sorted(os.listdir(folder)):
+        if not f.endswith(".sql"):
+            continue
         m = re.fullmatch(r"(\d{4})_([a-z0-9_]+)\.sql", f)
-        if not m or int(m.group(1)) in done:
+        if not m:
+            raise ValueError(f"migration file name must look like 0003_lower_case_name.sql: {f}")
+        if int(m.group(1)) in done:
             continue
         with open(os.path.join(folder, f), encoding="utf-8") as fh:
             sql = fh.read()
@@ -40,6 +44,9 @@ def migrate(c, folder=MIGRATIONS_DIR):
                             f"datetime('now'));\nCOMMIT;")
         except sqlite3.Error:
             c.rollback()                 # a failed migration leaves the database as it was
+            # another copy of the app opening the same file at the same moment may have just applied it
+            if c.execute("SELECT 1 FROM schema_version WHERE version=?", (int(m.group(1)),)).fetchone():
+                continue
             raise
         applied.append(int(m.group(1)))
     return applied

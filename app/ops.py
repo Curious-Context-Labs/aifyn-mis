@@ -85,6 +85,7 @@ class Ops:
             tmp = self.path + ".tmp"
             json.dump(s, open(tmp, "w", encoding="utf-8"), indent=1)
             os.replace(tmp, self.path)
+            self._owner_mtime = "unset"         # owner_names() reads the new file next time
 
     def update(self, fn):
         with self.lock:

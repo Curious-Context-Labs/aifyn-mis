@@ -75,6 +75,31 @@ class TestMigrations(unittest.TestCase):
         self.assertEqual([r[0] for r in c.execute("SELECT version FROM schema_version")], [1])
         self.assertIsNone(c.execute("SELECT name FROM sqlite_master WHERE name='u'").fetchone())
 
+    def test_bad_file_name_is_an_error(self):
+        folder = os.path.join(self.tmp, "m")
+        os.makedirs(folder)
+        with open(os.path.join(folder, "0001_Add-Index.sql"), "w") as f:
+            f.write("CREATE TABLE t (a INTEGER);")
+        with self.assertRaises(ValueError):
+            W.migrate(sqlite3.connect(os.path.join(self.tmp, "b.db")), folder)
+
+    def test_two_copies_opening_at_once(self):
+        """A second copy of the app that saw an old schema_version must not crash when the first copy has just
+        applied a (non-repeatable) migration."""
+        p = os.path.join(self.tmp, "race.db")
+        W.Warehouse(p)                                   # copy 1 applied everything
+
+        class Stale(sqlite3.Connection):                 # copy 2 read schema_version just before that
+            first = True
+            def execute(self, sql, *a):
+                if sql == "SELECT version FROM schema_version" and Stale.first:
+                    Stale.first = False
+                    return [(1,)]
+                return super().execute(sql, *a)
+        c = sqlite3.connect(p, factory=Stale)
+        self.assertEqual(W.migrate(c), [])
+        self.assertEqual([r[0] for r in c.execute("SELECT version FROM schema_version ORDER BY version")], versions())
+
 
 if __name__ == "__main__":
     unittest.main()
