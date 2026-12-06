@@ -31,6 +31,10 @@ from web_mgmt import mgmt_api, mgmt_forecast, mgmt_ratios
 from web_people import CHANNEL, TUNNEL, WA_SET
 from web_telegram import OWNER, TG
 from web_handler import Handler
+try:                                  # FastAPI + uvicorn (WORKPLAN P1-3); the old server stays behind --legacy-server
+    from web_app import FastServer
+except ImportError:
+    FastServer = None
 
 
 def warm_up_loop():
@@ -152,10 +156,13 @@ def main():
         if "--no-browser" not in sys.argv:
             webbrowser.open(url)
         return "already"
+    legacy = "--legacy-server" in sys.argv or FastServer is None
+    if FastServer is None and "--legacy-server" not in sys.argv:
+        print("[mis] FastAPI / uvicorn not installed - using the built-in server", flush=True)
     httpd, port = None, base
     for p in range(base, base + 12):
         try:
-            httpd = MisServer(("127.0.0.1", p), Handler)
+            httpd = MisServer(("127.0.0.1", p), Handler) if legacy else FastServer(p)
             port = p
             break
         except OSError:

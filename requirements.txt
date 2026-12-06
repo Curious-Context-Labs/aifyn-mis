@@ -2,6 +2,11 @@
 # Core app (dashboard, Tally sync, Q&A, access codes): Python 3.10+ standard library only.
 # Tested on the owner's PC with Python 3.14.6.
 #
+# Web server (WORKPLAN P1-3). Without these, mis.py falls back to the built-in standard-library server.
+fastapi==0.163.2
+uvicorn==0.54.0
+pydantic==2.14.3
+#
 # Optional extras (install only if needed):
 faster-whisper>=1.0.0    # Telegram voice notes and the dashboard microphone (offline)
 matplotlib>=3.8.0        # Chart images in Telegram replies

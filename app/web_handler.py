@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""HTTP request handler: routes every GET / POST to the area modules.
-Moved from mis.py unchanged (WORKPLAN P1-2)."""
+"""HTTP routes: every GET / POST goes to the area modules.
+Moved from mis.py unchanged (WORKPLAN P1-2); made server-independent (Routes) for FastAPI in P1-3."""
 import datetime as dt
 import json
 import os
@@ -23,19 +23,24 @@ from web_owner import licence_banner, owner_post, owner_public
 from web_sync import companies_remove_post, tally_companies
 
 
-class Handler(BaseHTTPRequestHandler):
-    def log_message(self, *a):
-        pass
+def response_headers(ctype, length):
+    """The headers every reply carries (both servers)."""
+    return [("Content-Type", ctype), ("Content-Length", str(length)), ("Cache-Control", "no-store"),
+            ("X-Content-Type-Options", "nosniff")]
+
+
+class Routes:
+    """Every route of the MIS, independent of the HTTP server (WORKPLAN P1-3).
+    One object per request: path = the raw request target ("/api/x?a=1"), headers = any case-insensitive
+    mapping with .get(), read(n) = reads n bytes of the request body. The reply is kept in .reply as
+    (status, body bytes, content type); web_app.py (FastAPI) and Handler (old server) send it."""
+
+    def __init__(self, path, headers, read):
+        self.path, self.headers, self._read, self.reply = path, headers, read, None
 
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
         b = body.encode("utf-8") if isinstance(body, str) else body
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(b)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        self.wfile.write(b)
+        self.reply = (code, b, ctype)
 
     def _json(self, obj):
         if getattr(self, "_neutral", False):      # new design (/v2): source-neutral wording
@@ -243,13 +248,13 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0 or n > 15 * 1024 * 1024:
                 return self._json({"ok": False, "error": "no audio"})
-            return self._json(voice_transcribe(self.rfile.read(n)))
+            return self._json(voice_transcribe(self._read(n)))
         if u.path.startswith("/api/telegram/"):
             if self.headers.get("X-MIS") != "1":
                 return self._send(403, "forbidden", "text/plain")
             n = int(self.headers.get("Content-Length") or 0)
             try:
-                d = json.loads(self.rfile.read(n) or b"{}") if 0 < n < 64 * 1024 else {}
+                d = json.loads(self._read(n) or b"{}") if 0 < n < 64 * 1024 else {}
                 return self._json(telegram_post(u.path[len("/api/telegram/"):], d))
             except ValueError as ex:
                 return self._json({"ok": False, "error": str(ex)})
@@ -260,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(403, "forbidden", "text/plain")
             n = int(self.headers.get("Content-Length") or 0)
             try:
-                d = json.loads(self.rfile.read(n) or b"{}") if 0 < n < 64 * 1024 else {}
+                d = json.loads(self._read(n) or b"{}") if 0 < n < 64 * 1024 else {}
                 if u.path == "/api/companies/remove":
                     return self._json(companies_remove_post(d))
                 return self._json(owner_post(u.path[len("/api/owner/"):], d))
@@ -275,7 +280,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(403, "forbidden", "text/plain")
             n = int(self.headers.get("Content-Length") or 0)
             try:
-                d = json.loads(self.rfile.read(n) or b"{}") if 0 < n < 1024 * 1024 else {}
+                d = json.loads(self._read(n) or b"{}") if 0 < n < 1024 * 1024 else {}
                 return self._json(access_post(u.path[len("/api/access/"):], d))
             except ValueError as ex:
                 return self._json({"ok": False, "error": str(ex)})
@@ -287,7 +292,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(403, "forbidden", "text/plain")
             n = int(self.headers.get("Content-Length") or 0)
             try:
-                d = json.loads(self.rfile.read(n) or b"{}") if 0 < n < 65536 else {}
+                d = json.loads(self._read(n) or b"{}") if 0 < n < 65536 else {}
                 if u.path == "/api/mgmt/stock":
                     return self._json(stock_post(d))
                 if u.path == "/api/mgmt/stock/fetch/stop":
@@ -303,3 +308,27 @@ class Handler(BaseHTTPRequestHandler):
             ENGINE.stop_flag = True
             return self._json({"stopping": True})
         return self._send(404, "not found", "text/plain")
+
+
+class Handler(BaseHTTPRequestHandler):
+    """The old standard-library server's handler (--legacy-server): same routes via Routes."""
+    def log_message(self, *a):
+        pass
+
+    def _run(self, method):
+        r = Routes(self.path, self.headers, self.rfile.read)
+        getattr(r, method)()
+        if r.reply is None:
+            return
+        code, b, ctype = r.reply
+        self.send_response(code)
+        for k, v in response_headers(ctype, len(b)):
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(b)
+
+    def do_GET(self):
+        self._run("do_GET")
+
+    def do_POST(self):
+        self._run("do_POST")
