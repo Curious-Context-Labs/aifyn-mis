@@ -97,6 +97,8 @@ Sync state: `month_state`, `chk_month`, `sync_log`, `kv`, `vtypes`.
 7. Google Sheet activity-log backup (optional): follow `app\SHEET_BACKUP_GUIDE.md`. Use the owner's Sheet URL and shared secret (not in this package). The script in `app\sheet_backup_script.gs` still has the placeholder `CHANGE-ME-to-your-own-long-secret`.
 8. WhatsApp is not live. When the owner is ready, fill `app\data\whatsapp_private.json` from the example file (token, phone_number_id, app_secret, verify_token) via the Access page. Do not ask the owner to log into Meta or Facebook from anyone else's browser.
 
+**Demo without Tally:** `python tools/demo.py` (or `DEMO.bat`) runs the tool on synthetic books at http://127.0.0.1:8790/v2. Walk-through: `docs/DEMO.md`.
+
 ### Useful tests (from `app\`)
 
 ```

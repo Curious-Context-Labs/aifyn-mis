@@ -27,3 +27,6 @@ build/
 .vscode/
 .idea/
 _ci_logs/
+
+# ---- Demo copy (tools/demo.py) ----
+/demo/

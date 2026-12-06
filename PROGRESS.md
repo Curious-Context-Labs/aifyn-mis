@@ -30,6 +30,26 @@ installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
 
+## 2026-12-06 UTC – review fixes, AiFyn page titles, demo kit (interactive session)
+
+- **Code review of PR #1** (Phase 0-1). Fixed (`f266bb6`):
+  - after an update, the owner was shown by name because no settings file had `owner_names`; the owner setup page now
+    has an "Owner's name(s)" field (`POST /api/owner/owner-names`) and `/api/owner/settings` returns `owner_names`;
+  - `migrate()` crashed a second copy of the app started at the same moment (duplicate column); it now treats a
+    migration that another copy just applied as done;
+  - a migration file with a bad name is now an error instead of being skipped;
+  - `Ops.save()` resets the owner-name cache.
+  Left as is (minor, noted): FastAPI reads a whole POST body before the routes' size caps; a route that sends no reply
+  gives 500 under FastAPI where the old server closed the connection.
+- **Branding:** every page `<title>` (and the v2 `document.title`) now reads "… MIS Tool by AiFyn". Snapshots unchanged.
+- **Demo kit:** `tools/demo.py` / `DEMO.bat` run the tool on the synthetic books in a throw-away copy (`demo/`,
+  git-ignored), "today" 20 Nov 2026, Tally never contacted, port 8790; works with plain Python (built-in server
+  fallback). `docs/DEMO.md`: a 10-minute walk-through, tested questions (English and Hinglish), questions to avoid
+  (known rule-engine gaps: filtered receivables, `kisko paise dene hain`, combined "sale and collection", stock), and
+  talking points. `docs/demo/*.jpg`: 12 screens captured from the demo (synthetic data only).
+
+**Tests (local, macOS, Python 3.14):** full command 22/22 files exit 0; snapshots 87 passed.
+
 ## 2026-12-06 UTC – Phase 1 finished: P1-3 closed, P1-4 … P1-7 done (interactive session, not a scheduled run)
 
 The owner asked for the project to be finished in one go while away; the scheduled cloud runs were paused for this
