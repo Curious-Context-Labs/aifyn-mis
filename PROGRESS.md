@@ -2,6 +2,8 @@
 
 Newest entry at the top. Each unattended run adds one entry.
 
+**Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
+
 ## Status
 
 | Task | State |
