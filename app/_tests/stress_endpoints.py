@@ -2,9 +2,9 @@
 import sys, os, time, datetime as dt
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, ".."))
 sys.argv = [sys.argv[0], "--no-sync"] + sys.argv[1:]
-import mis, warehouse as W, analytics as A
+import web_core, web_dashboard as mis, warehouse as W, analytics as A   # routes moved out of mis.py (P1-2)
 DB = sys.argv[-1] if sys.argv[-1].endswith(".db") else "/workspace/stress.db"
-mis.WH = W.Warehouse(DB); mis.AN = A.Analytics(mis.WH); mis.CFG["today_override"] = "2027-03-31"
+mis.WH = web_core.WH = W.Warehouse(DB); mis.AN = web_core.AN = A.Analytics(mis.WH); web_core.CFG["today_override"] = "2027-03-31"
 def run(label, fn):
     mis.AN._cache.clear(); t = time.time(); fn(); a = (time.time() - t) * 1000
     t = time.time(); fn(); b = (time.time() - t) * 1000
