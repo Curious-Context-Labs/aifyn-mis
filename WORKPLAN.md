@@ -71,6 +71,9 @@ owner settings, sync control) and keep `mis.py` as start-up only. Pure moves; no
 **P1-3 FastAPI server.** Serve the exact same routes, status codes, headers and bodies with FastAPI + uvicorn bound
 to 127.0.0.1, including the localhost-only guard and the custom-header check on admin POSTs. Keep the old server
 behind `--legacy-server` until this task is done, then remove it in the same task.
+*Decision (6 Dec 2026, Q3 option (a), taken in the owner's absence; owner may reverse):* keep the old server as an
+automatic fallback (used when FastAPI/uvicorn are not installed, or with `--legacy-server`) until the Phase 2
+installer bundles FastAPI; remove it then. Reason: no client PC has FastAPI yet, so removing it would break `OPEN MIS.bat`.
 *Done when:* snapshot tests pass against the FastAPI server; manual smoke list in PROGRESS.md (open /, /v2,
 /companies, /access, /owner-setup, /telegram-setup).
 
