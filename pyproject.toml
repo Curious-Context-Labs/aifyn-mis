@@ -27,4 +27,4 @@ dev = ["pytest==8.3.4", "fastapi==0.163.2", "uvicorn==0.54.0", "pydantic==2.14.3
 packages = ["app"]           # app/ is the package; app/_tests and app/data are not shipped
 
 [tool.setuptools.package-data]
-app = ["*.html", "*.json", "*.csv", "*.gs", "*.txt", "*.md", "*.bat"]
+app = ["*.html", "*.json", "*.csv", "*.gs", "*.txt", "*.md", "*.bat", "migrations/*.sql"]

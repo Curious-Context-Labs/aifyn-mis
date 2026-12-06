@@ -11,7 +11,7 @@ those need decisions and accounts.
 ```
 cd app && for t in _tests/test_*.py; do python3 -W ignore "$t" > /tmp/t.log 2>&1; echo "$t $?"; done
 ```
-plus, from P0-3 on: `cd app && python3 -m pytest _tests/test_snapshots.py -q`.
+plus, from P0-3 on: `cd app && python3 -m pytest _tests/test_snapshots.py -q`. (P1-4 added `test_migrations.py`; it runs in the loop above.)
 
 ---
 
