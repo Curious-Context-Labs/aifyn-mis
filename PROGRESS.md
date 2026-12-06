@@ -14,11 +14,70 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-6 CI | done (5 Dec 2026) |
 | P1-1 Package and config | done (5 Dec 2026) |
 | P1-2 Split `mis.py` | done (6 Dec 2026) |
-| P1-3 … P1-7 | not started |
+| P1-3 FastAPI server | partial (6 Dec 2026): FastAPI server done and default; removing the old server waits on Q3 |
+| P1-4 … P1-7 | not started |
 
 ## Blocked / questions
 
-None open. (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+**Q3 (P1-3, 6 Dec 2026): may the old standard-library server be removed now, given client PCs have no FastAPI yet?**
+WORKPLAN P1-3 says to remove the old server in the same task. But today the tool runs with `py mis.py` on a plain
+Python install (README: "the core app uses only the standard library"), and nothing installs fastapi / uvicorn on a
+client PC yet (the installer is Phase 2, out of scope). Removing it now means `OPEN MIS.bat` stops working on any PC
+where someone has not run `pip install` by hand. Options:
+- **(a) Keep the old server as an automatic fallback** (what the code does now): FastAPI when installed, otherwise
+  the old server with a one-line message; remove the fallback when the Phase 2 installer bundles FastAPI.
+  `--legacy-server` stays as a switch until then. **Recommended**: no client PC can break, and the parity test
+  proves both answer identically.
+- (b) Remove it now and have `OPEN MIS.bat` run `pip install` of the pinned packages on first start (needs internet
+  to PyPI from the client PC, an outbound call not listed in ARCHITECTURE.md).
+- (c) Remove it now; the owner installs the packages by hand on each PC until the installer exists.
+
+Please answer in WORKPLAN P1-3 (or the PR). The next run applies the answer, finishes P1-3 and goes on to P1-4.
+
+(Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-06 (later run) UTC – P1-3 FastAPI server (partial; blocked on Q3)
+
+**What changed** (commit `fc7c8dd`):
+- `web_handler.py`: the route code is now a server-independent `Routes` class (one object per request: raw path,
+  headers, a body reader; the reply is kept as status/body/content type). The route bodies are unchanged except
+  `self.rfile.read(n)` → `self._read(n)`. `Handler` (old server) is a thin adapter that sends `Routes`' reply with
+  the same 4 headers as before (`response_headers`).
+- New `web_app.py`: FastAPI app with docs / redoc / openapi turned off. One catch-all GET/POST route passes the raw
+  request target, headers and body to `Routes` in a worker thread (the routes are blocking, as in the threaded old
+  server). Other methods (PUT, DELETE, OPTIONS, …) get 501 as before, so no CORS pre-flight succeeds.
+  `FastServer` binds 127.0.0.1 itself (exclusive bind on Windows, as `MisServer`) and runs uvicorn on that socket
+  (log level warning, no access log, no `Server` header), with the same calls as http.server.
+- `mis.py`: FastAPI by default; `--legacy-server`, or fastapi/uvicorn not importable, uses the old server
+  (prints "FastAPI / uvicorn not installed - using the built-in server"). Port fallback and the "already running"
+  check work as before.
+- Snapshot test now starts `web_app.FastServer` (`MIS_SNAPSHOT_SERVER=legacy` runs it against the old server).
+  No snapshot changed.
+- New `_tests/test_server_parity.py`: both servers in one process on the synthetic books; ~40 GETs (every page,
+  v1/v2 API reads, ask, unknown paths), foreign `Host` header, 12 POSTs (admin POSTs with and without `X-MIS`,
+  bad bodies, unknown actions): status, Content-Type/Length, Cache-Control, nosniff and body must be identical
+  (only the `"ms"` timing of /api/ask is masked). Checked that it fails (59 failures) when FastAPI drops the headers.
+- Pins: fastapi 0.163.2, uvicorn 0.54.0, pydantic 2.14.3 (all released 2+ weeks ago) in `requirements-dev.txt`
+  (so CI installs them), `requirements.txt`, and pyproject extras `server` / `dev`. `dependencies = []` kept
+  (test_package checks it; the app still runs stdlib-only through the fallback). README_FOR_DEVELOPER: one line.
+
+**Tests (local, Linux, Python 3.13):** full command **19/19 files exit 0** (18 + `test_server_parity.py`;
+`test_night`, `test_telegram`, `test_stock_sync` start `mis.py` as a process, so they ran on FastAPI);
+snapshots **87 passed on FastAPI** and **87 passed on the old server**.
+**Manual smoke** (copy of app/ on the synthetic books), for FastAPI, `--legacy-server` and FastAPI-missing:
+`/`, `/v2`, `/companies`, `/access`, `/owner-setup`, `/telegram-setup`, `/api/meta`, `/api/v2/overview`,
+`/api/telegram/status`, `/api/sync/status` all 200; unknown path 404; admin POST without `X-MIS` 403; foreign
+`Host` 403; warm-up ran; Ctrl+C stops cleanly. Port taken → next port; second start → "already running".
+
+**Known differences (not in bodies or the MIS's headers):** FastAPI speaks HTTP/1.1 with keep-alive (old: 1.0,
+one request per connection) and sends no `Server` header (old: `BaseHTTP/0.6 Python/…`); the 501 body for unknown
+methods is plain text (old: an HTML error page); a request that crashes outside the routes' own try (e.g. a
+non-number Content-Length) now gets 500 instead of a dropped connection. fastapi 0.163 pulls in
+`opentelemetry-api` (API only, does nothing without an SDK; no network).
+
+**Not done:** removing the old server (Q3). Not run on Windows locally; CI will show it.
+
+**Next:** owner answers Q3; then finish P1-3 (remove or keep the fallback as decided), then P1-4 Migrations.
 
 ## 2026-12-06 UTC – P1-2 Split `mis.py` (done)
 
