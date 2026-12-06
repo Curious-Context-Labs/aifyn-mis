@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""P1-4: numbered warehouse migrations (app/migrations/NNNN_name.sql) and the schema_version table.
+"""P1-4 / P1-5: numbered warehouse migrations (app/migrations/NNNN_name.sql) and the schema_version table.
 Run:  python _tests/test_migrations.py
 
 Checks that a fresh database gets every migration, that a database built by the 29 Nov 2026 code (schema created
@@ -55,6 +55,9 @@ class TestMigrations(unittest.TestCase):
         self.assertEqual([r[0] for r in wh.q("SELECT version FROM schema_version ORDER BY version")], versions())
         self.assertEqual(wh.q1("SELECT name FROM companies")[0], "Acme Trading Private Limited")
         self.assertEqual(wh.q1("SELECT COUNT(*) FROM vouchers")[0], 1)
+        # P1-5: existing books are Tally books with accounts, documents and items, enabled
+        self.assertEqual(tuple(wh.q1("SELECT source, source_ref, capabilities, enabled FROM companies")),
+                         ("tally", "Acme Trading Private Limited", "accounts,documents,items", 1))
         fresh = os.path.join(self.tmp, "fresh.db")
         W.Warehouse(fresh)
         self.assertEqual(schema(old), schema(fresh), "an upgraded database must equal a fresh one")

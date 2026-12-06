@@ -370,7 +370,7 @@ class Warehouse:
         with self.write_lock:
             c = self.conn()
             short = re.sub(r"\s*-\s*\(from.*$", "", name).strip() or name
-            cur = c.execute("INSERT INTO companies(name, short) VALUES (?,?)", (name, short))
+            cur = c.execute("INSERT INTO companies(name, short, source_ref) VALUES (?,?,?)", (name, short, name))
             c.commit()
             return cur.lastrowid
 
