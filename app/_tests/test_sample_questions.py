@@ -4,9 +4,12 @@ real answer from the Q&A: not empty, no error, not 'could not understand', not t
 fallback, and with the intent the catalogue says. Asked the way the dashboard asks (with and without the
 dashboard period), for Alpha, all companies, a two-company set and company 3 (stale books).
 Run from app/ with the dashboard on 127.0.0.1:8766:  python _tests/test_sample_questions.py"""
-import json, urllib.request, urllib.parse, unittest, datetime as dt, sys, collections
-URL = "http://127.0.0.1:8766"
-COS = ["11", "all", "11,9", "3"]
+import json, urllib.request, urllib.parse, unittest, datetime as dt, sys, collections, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import books
+URL = books.url()                  # running dashboard, else a throw-away one on the test books (_tests/books.py)
+ALPHA = str(books.cid("main", 11))
+COS = [ALPHA, "all", f"{ALPHA},{books.cid('new_fy', 9)}", str(books.cid("stale", 3))]
 def get(path, **q):
     with urllib.request.urlopen(URL + path + "?" + urllib.parse.urlencode(q), timeout=120) as r:
         return json.loads(r.read().decode())
@@ -24,14 +27,14 @@ def problem(r, intents):
 
 class SampleQuestions(unittest.TestCase):
     def test_every_catalogue_question_answers(self):
-        t = dt.date.today(); fy = dt.date(t.year if t.month >= 4 else t.year - 1, 4, 1)
+        t = books.today(); fy = dt.date(t.year if t.month >= 4 else t.year - 1, 4, 1)
         periods = [{}, {"from": fy.isoformat(), "to": t.isoformat(), "period": "fy"}, {"from": t.replace(day=1).isoformat(), "to": t.isoformat(), "period": "mtd"}]
         fails, per_cat, n = [], collections.Counter(), 0
         for c in COS:
             cat = get("/api/v2/sample_questions", c=c)   # what the dashboard reads
             self.assertGreaterEqual(cat["count"], 40, f"catalogue too small for {c}")
             for g in cat["groups"]:
-                if c == "11": per_cat[g["category"]] = len(g["questions"])
+                if c == ALPHA: per_cat[g["category"]] = len(g["questions"])
                 for x in g["questions"]:
                     self.assertNotIn("{", x["q"], f"unfilled placeholder: {x['q']}")
                     for P in periods:

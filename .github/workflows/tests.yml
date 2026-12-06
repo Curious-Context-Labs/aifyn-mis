@@ -1,0 +1,75 @@
+# P0-6: full test command (WORKPLAN.md) + snapshot tests on the synthetic books.
+# No secrets, no real books: everything runs on tools/make_fixture_db.py output.
+name: tests
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python 3.12
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Test output is redirected to a log file; on Windows that would otherwise be cp1252 and fail on "₹".
+      PYTHONIOENCODING: utf-8
+    steps:
+      - name: Keep line endings as committed (Windows)
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test packages
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Build synthetic books
+        run: python tools/make_fixture_db.py
+
+      - name: Full test command
+        working-directory: app
+        run: |
+          set +e   # run every file and report all exit codes (Actions runs bash with -e)
+          mkdir -p ../_ci_logs
+          failed=0
+          for t in _tests/test_*.py; do
+            log="../_ci_logs/$(basename "$t" .py).log"
+            start=$(date +%s)
+            python -W ignore "$t" > "$log" 2>&1
+            rc=$?
+            echo "$t $rc ($(( $(date +%s) - start ))s)"
+            if [ $rc -ne 0 ]; then
+              failed=1
+              echo "::group::$t output (last 80 lines)"; tail -n 80 "$log"; echo "::endgroup::"
+            fi
+          done
+          exit $failed
+
+      - name: Snapshot tests
+        if: ${{ !cancelled() }}
+        working-directory: app
+        run: python -m pytest _tests/test_snapshots.py -q
+
+      - name: Upload test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-${{ matrix.os }}
+          path: _ci_logs/
+          retention-days: 7

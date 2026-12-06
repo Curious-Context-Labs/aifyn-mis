@@ -2,8 +2,10 @@
 """Checks the UX-phase payloads against the running dashboard (127.0.0.1:8766):
 morning briefing, alerts since last visit, the what-if data in the cash forecast (new design),
 the customers / suppliers screens, and that the original forecast endpoint keeps its old shape.  Run from app/:  python _tests/test_ux.py"""
-import json, urllib.request, urllib.parse, unittest, re
-URL = "http://127.0.0.1:8766"
+import json, urllib.request, urllib.parse, unittest, re, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import books
+URL = books.url()                  # running dashboard, else a throw-away one on the test books (_tests/books.py)
 def get(path, **q):
     with urllib.request.urlopen(URL + path + "?" + urllib.parse.urlencode(q), timeout=90) as r:
         raw = r.read().decode()

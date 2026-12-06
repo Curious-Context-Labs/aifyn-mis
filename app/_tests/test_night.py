@@ -23,6 +23,7 @@ import warehouse as W               # noqa: E402
 import analytics as A               # noqa: E402
 import qa3                          # noqa: E402
 import v2api as V2API               # noqa: E402
+import books                        # noqa: E402  test books: real ones if present, else the synthetic books
 
 TOKEN = "7012345678:AAFakeTokenForTestsOnly_abcdefghijkl0123"
 RES = {"pass": 0, "fail": 0, "fails": []}
@@ -55,7 +56,7 @@ def plain(h):
     return html.unescape(re.sub(r"<[^>]+>", "", h or ""))
 
 
-SRC_DB = os.environ.get("MIS_TEST_DB") or os.path.join(APP, "data", "mis_warehouse.db")
+SRC_DB = books.DB
 WORK = tempfile.mkdtemp(prefix="nighttest_")
 
 
@@ -114,7 +115,7 @@ class Sheet:
 
     @property
     def table(self):
-        st = json.load(open(self.state)) if os.path.exists(self.state) else {"rows": []}
+        st = json.load(open(self.state, encoding="utf-8")) if os.path.exists(self.state) else {"rows": []}
         rows = [r for r in st["rows"] if any(v not in ("", None) for v in r)]
         return rows
 
@@ -132,11 +133,19 @@ class Sheet:
 COPY = os.path.join(WORK, "app")
 shutil.copytree(APP, COPY, ignore=shutil.ignore_patterns("data", "models", "_backup*", "tally_exports", "__pycache__", "_tests", "*.log"))
 os.makedirs(os.path.join(COPY, "data"))
+# P1-7: the owner's name comes from the settings file (no longer hard-coded in ops.py)
+json.dump({"owner_names": ["Owner Person"]}, open(os.path.join(COPY, "data", "owner_settings.json"), "w", encoding="utf-8"))
 DB = os.path.join(COPY, "data", "mis_warehouse.db")
 shutil.copy2(SRC_DB, DB)
+if books.IS_FIXTURE:                # the company under test has no closing stock entered (as EPSILON on the PC)
+    with sqlite3.connect(DB) as _c:
+        _c.execute("DELETE FROM closing_stock WHERE company_id=?", (books.cid("main"),))
+HAS_MPL = __import__("importlib.util").util.find_spec("matplotlib") is not None    # optional (requirements.txt)
+if not HAS_MPL:
+    print("SKIP chart-render checks (matplotlib not installed)")
 PORT = free_port()
 cfg = json.load(open(os.path.join(APP, "config.json"), encoding="utf-8"))
-cfg.update({"server_port": PORT, "db_path": DB, "whisper_model_dir": os.path.join(APP, "models"), "auto_sync_minutes": 0})
+cfg.update({"server_port": PORT, "db_path": DB, "whisper_model_dir": os.path.join(APP, "models"), "auto_sync_minutes": 0}, **books.config_extra())
 cfg.pop("telegram_api_base", None)
 json.dump(cfg, open(os.path.join(COPY, "config.json"), "w", encoding="utf-8"), indent=1)
 MOCK = MT.Mock(TOKEN)
@@ -203,9 +212,9 @@ def text_of(out):
 
 wh = W.Warehouse(DB)
 an = A.Analytics(wh)
-TODAY = dt.date.today()
+TODAY = books.today()
 cos = {c["id"]: c["name"] for c in wh.companies()}
-CID = 6 if 6 in cos else sorted(cos)[0]                    # EPSILON on the PC snapshot
+CID = books.cid("main", 6 if 6 in cos else sorted(cos)[0])    # EPSILON on the PC snapshot
 
 try:
     # ============================================================ item 1: cash flow (unit, engine + chart)
@@ -225,8 +234,8 @@ try:
     check("item1:opening + movements (incl. CC/OD drawn) = closing", op and cl and abs(op["value"] + mv - cl["value"]) < 2, (op and op["value"], mv, cl and cl["value"]))
     check("item1:headline says CC/OD separate", "separate" in r["headline"], r["headline"])
     ch = r.get("chart") or {}
-    png = TGB.chart_png_mpl(ch, "") if ch.get("series") else None
-    check("item1:waterfall chart renders", bool(png) and png[:4] == b"\x89PNG", ch.get("type"))
+    png = TGB.chart_png_mpl(ch, "") if ch.get("series") and HAS_MPL else None
+    HAS_MPL and check("item1:waterfall chart renders", bool(png) and png[:4] == b"\x89PNG", ch.get("type"))
     if png:
         import struct
         w, h = struct.unpack(">II", png[16:24])
@@ -259,7 +268,7 @@ try:
         check("item2:(no company with stock at two FY ends in this DB - offer not testable)", True)
     rp = qa3.answer("profit trend this year", an, [CID], TODAY, {})
     chp = rp.get("chart") or {}
-    if chp.get("series"):
+    if chp.get("series") and HAS_MPL:
         png = TGB.chart_png_mpl(chp, "")
         check("item2:monthly profit chart renders (bbox tight, labels kept)", bool(png) and png[:4] == b"\x89PNG")
 
@@ -322,8 +331,8 @@ try:
         src = open(os.path.join(APP, f), encoding="utf-8").read()
         check(f"t245:{f}: money formatter writes crore / lakh, no ' Cr' / ' L' unit strings", '" crore"' in src and '" lakh"' in src and not re.search(r'"\s?Cr"|" L"|"L"\)|\+"K"|\+"k"', src))
         check(f"t245:{f}: tables / tiles / charts carry the unit once (unitOf + heading)", "function unitOf" in src and "unifyTables" in src and '"₹ in "+' in src)
-    png = TGB.chart_png_mpl({"type": "bar", "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"], "series": [{"name": "Sales", "data": [1.2e7, 9.8e6, 2.5e7, 4.5e4, 3e6, 7e6, 1.1e7, 8e6]}]}, "")
-    check("t245:Telegram bar chart PNG renders with one unit", bool(png) and png[:4] == b"\x89PNG")
+    png = TGB.chart_png_mpl({"type": "bar", "labels": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"], "series": [{"name": "Sales", "data": [1.2e7, 9.8e6, 2.5e7, 4.5e4, 3e6, 7e6, 1.1e7, 8e6]}]}, "") if HAS_MPL else None
+    HAS_MPL and check("t245:Telegram bar chart PNG renders with one unit", bool(png) and png[:4] == b"\x89PNG")
 
     # ============================================================ t255: fixed deposits beside cash & bank
     print("== t255: fixed deposits", flush=True)
@@ -677,7 +686,7 @@ try:
     old_conv = [x for x in SH.rows if x[5] == "old question two days ago"]
     check("t248:old rows converted in place (date/time split, ms -> seconds)", old_conv and re.fullmatch(r"\d{2}-[A-Z][a-z]{2}-\d{4}", str(old_conv[0][0])) and old_conv[0][9] == 0.0, old_conv[:1])
     # an old 'Person #1' row like on the PC; Rebuild replaces it with today's labels
-    st_ = json.load(open(SH.state)); st_["rows"].append(["20-Nov-2026", "10:00:00", "Person #1", "", "telegram", "legacy row", "", "", "yes", 0, ""]); json.dump(st_, open(SH.state, "w"))
+    st_ = json.load(open(SH.state, encoding="utf-8")); st_["rows"].append(["20-Nov-2026", "10:00:00", "Person #1", "", "telegram", "legacy row", "", "", "yes", 0, ""]); json.dump(st_, open(SH.state, "w"))
     rb = jpost("/api/owner/sheet-rebuild", {})
     check("t248:Rebuild needs confirmation", not rb.get("ok"), rb)
     rb = jpost("/api/owner/sheet-rebuild", {"confirm": True})
@@ -751,6 +760,7 @@ try:
     st = jget("/api/owner/settings")
     check("item7:Sheet back -> queued rows sent", r.get("ok") and st["sheet"]["pending"] == 0, (r, st["sheet"].get("pending")))
     o = OPS.Ops(os.path.join(WORK, "opsunit"))
+    o.save({"owner_names": ["Owner Person"]})          # P1-7: owner name from the settings file
     pmu = {1: ("Asha Rao", "CFO"), 2: ("Owner  person", "MD"), 3: ("Anyone", "master code"), 4: ("Neha", "")}
     lab = [o.who({"channel": "telegram", "person_id": i}, people=pmu) for i in (1, 2, 3, 4)]
     check("t234:unit who(): 'Asha Rao · CFO', Owner, Owner, 'Neha'", lab == ["Asha Rao · CFO", "Owner", "Owner", "Neha"], lab)
@@ -880,6 +890,7 @@ try:
     check("item8:sent once per slot (no repeat 30 min later)", n2 == 0, n2)
     check("item8:no brief outside the window (8 am)", bot.brief_tick(dt.datetime.combine(TODAY, dt.time(8, 0))) == 0)
     bot.on_text(BB, BB, "/brief off")
+    time.sleep(0.05)  # Windows clock ticks ~15 ms: keep the "/brief off" reply itself out of outbox(BB, t1)
     t1 = time.time()
     tom = dt.datetime.combine(TODAY + dt.timedelta(days=1), dt.time(9, 10))
     n3 = bot.brief_tick(tom)

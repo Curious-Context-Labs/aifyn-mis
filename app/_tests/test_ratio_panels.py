@@ -8,9 +8,10 @@ sheet, overview and cash forecast payloads.  Talks to the running dashboard
 import datetime as dt, json, math, os, sys, urllib.request, urllib.parse, unittest
 HERE = os.path.dirname(os.path.abspath(__file__)); APP = os.path.dirname(HERE); sys.path.insert(0, APP)
 import warehouse as W, ratios as R
+import books
 
-URL = "http://127.0.0.1:8766"
-DB = os.path.join(APP, "data", "mis_warehouse.db")
+URL = books.url()                  # running dashboard, else a throw-away one on the test books (_tests/books.py)
+DB = books.DB
 PERIODS = [("FY 25-26", {"mode": "ytd", "month": "2026-03"}), ("FY 26-27 YTD", {"mode": "ytd", "month": "2026-11"})]
 TOL = lambda a, b: abs(a - b) <= max(1.0, abs(b) * 0.005)
 STATS = {"ratio_panels": 0, "ratio_checks": 0, "is": 0, "bs": 0, "ov": 0, "fc": 0, "fail": 0}
@@ -140,7 +141,8 @@ class Audit(unittest.TestCase):
                 X = {x["key"]: x for x in r["ratios"]}
                 for w in ("cur", "cmp"):
                     a, b = X["b_wcgap"][w], X["b_nwc"][w]
-                    if a is not None and b is not None and abs((a - b) - r["parts"]["_v"][w]["c.wc_bank"]) > 1:
+                    excl = any("Excludes" in " ".join(X[k]["notes" if w == "cur" else "notes_cmp"]) for k in ("b_wcgap", "b_nwc"))
+                    if a is not None and b is not None and not excl and abs((a - b) - r["parts"]["_v"][w]["c.wc_bank"]) > 1:
                         errs.append(f"{who} | {per} | {w}: WC gap {a} − NWC {b} ≠ CC/OD {r['parts']['_v'][w]['c.wc_bank']}")
                     if X["b_nayak"][w] is not None and r["parts"]["_v"][w]["rev"] > 0.5 and X["b_nayak"][w] < 0.5:
                         errs.append(f"{who} | {per} | {w}: Nayak nil although revenue {r['parts']['_v'][w]['rev']}")

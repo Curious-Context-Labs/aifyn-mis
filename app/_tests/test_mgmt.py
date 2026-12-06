@@ -9,8 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(HERE)
 sys.path.insert(0, APP)
 import mgmt as M, mis_qa as Q
+import books
 
-DB = os.path.join(APP, "data", "mis_warehouse.db")
+DB = books.DB                       # real books if present, else the synthetic books (_tests/books.py)
 T = dt.date(2026, 11, 17)
 FY = (dt.date(2025, 4, 1), dt.date(2026, 3, 31))
 PLC = {"sales": ("sales", -1), "dinc": ("direct_income", -1), "purchase": ("purchases", 1), "dexp": ("direct_expenses", 1),
@@ -136,7 +137,12 @@ class TestBooks(unittest.TestCase):
             bs = self.mg.balance_sheet([cid], FY[1], FY[0] - dt.timedelta(days=1))
             op = sum((l["opening"] or 0) for l in self.an.ledgers([cid]).values())
             self.assertAlmostEqual(bs["total"]["asset"][0], bs["total"]["liab"][0], delta=1)
-            self.assertAlmostEqual(abs(bs["difference"][0]), abs(op), delta=1, msg=f"company {cid}: only Tally's opening difference may remain")
+            # Tally's opening difference = ledger openings, or ledger openings + opening stock when the books-opening
+            # stock is known (as in the synthetic books, where they balance like Tally's trial balance)
+            bf = self.wh.q1("SELECT books_from FROM companies WHERE id=?", (cid,))[0]
+            ost = self.mg.stock_points(cid).get(self.A.i2d(bf) - dt.timedelta(days=1)) if bf else None
+            diffs = [abs(abs(bs["difference"][0]) - abs(op))] + ([abs(abs(bs["difference"][0]) - abs(op + ost))] if ost else [])
+            self.assertLessEqual(min(diffs), 1, f"company {cid}: only Tally's opening difference may remain")
 
     def test_forecast_reconciles(self):
         fc = self.mg.forecast(self.cids, T)

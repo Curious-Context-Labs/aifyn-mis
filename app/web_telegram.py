@@ -1,0 +1,92 @@
+# -*- coding: utf-8 -*-
+"""Telegram setup and bot (optional; starts only with a token), owner tools object, admin helpers.
+Moved from mis.py unchanged (WORKPLAN P1-2)."""
+import datetime as dt
+import os
+import ops as OPS
+import qa3
+import telegram_bot as TGB
+import v2api as V2API
+from web_core import AN, CFG, ENGINE, HERE, WH, ask_default_period, tag_companies, today
+from web_voice import voice_model_ready, voice_transcribe_tg
+from web_people import ACCESS
+
+
+# ---------------------------------------------------------------- Telegram (optional; starts only with a token)
+def tg_companies():
+    o = CFG.get("company_display_names")
+    return [{"id": c["id"], "name": V2API.company_label(c, o)} for c in WH.companies()]
+
+
+def tg_ask(q, ids):
+    """Same engine and wording as the new design's Ask bar (/api/v2/ask), for one Telegram user's
+    companies only, with the dashboard's default period (this FY to date)."""
+    valid = {c["id"] for c in WH.companies()}
+    ids = [int(i) for i in ids if int(i) in valid]
+    if not ids:
+        return {"ok": False, "headline": "Your companies are not in the MIS right now. Please contact the office."}
+    t = today()
+    fy = dt.date(t.year if t.month >= 4 else t.year - 1, 4, 1)
+    # Telegram has no "opened year": balances are as on TODAY, flows this FY to date. (It used to move to the
+    # latest FY with entries when the books stopped before this FY - that made "bank balance now" answer
+    # as on 31 Mar. The "Last entry in Tally" line now says how far the books go instead.)
+    dp = ask_default_period({"from": [fy.isoformat()], "to": [t.isoformat()], "period": ["fy"]})
+    r = tag_companies(qa3.answer(q, AN, ids, t, CFG, default_period=dp), ids)
+    return V2API.relabel(V2API.neutral(r), V2API.company_names(WH.companies(), CFG.get("company_display_names")))
+
+
+def tg_samples(ids):
+    return V2API.sample_questions(qa3, AN, [int(i) for i in ids], today())
+
+
+TG_TOKENS = TGB.TokenStore(os.path.join(HERE, "data", "telegram_token.txt"))
+MIS_BUILD = "3-1122-night"
+# owner tools: licence switch, remote-admin owner id, log retention, Google Sheet backup (all local; data/owner_settings.json)
+OWNER = OPS.Ops(os.path.join(HERE, "data"), ACCESS, log=lambda *a: print("[owner]", *a, flush=True))
+
+
+def tg_brief(cos, when):
+    """Daily brief blocks for a person's companies (names exactly as in Tally)."""
+    ls = {c["id"]: c.get("last_sync") for c in WH.companies()}
+    return OPS.brief_text(AN, cos, when, today(), qa3._fmt, last_sync=ls, esc=TGB.esc)
+
+
+def mis_status():
+    cos = WH.companies()
+    return {"version": MIS_BUILD, "companies": len(cos),
+            "last_sync": max([c.get("last_sync") or "" for c in cos] or [""]).replace("T", " ") or None}
+
+
+def remove_company(cid, stop_sync, channel="admin"):
+    """Remove ONE company from the MIS warehouse (never Tally): database backup first, then its rows,
+    then it is taken off every person's access list; cached answers are dropped (data_version)."""
+    if ENGINE.status.get("running"):
+        raise ValueError("A sync is running - please wait for it to finish, then try again.")
+    r = WH.remove_company(int(cid), os.path.join(HERE, "_backup"), stop_sync=bool(stop_sync))
+    n = ACCESS.drop_company(int(cid), r["name"])
+    ACCESS.note("company removed" + (" (sync stopped)" if stop_sync else " (data only)"),
+                f"{sum(r['rows'].values())} rows; backup {os.path.basename(r['backup'])}", [r["name"]], True, channel=channel)
+    r["people_updated"] = n
+    return r
+
+
+TG = TGB.TelegramBot(ACCESS, TG_TOKENS, tg_ask, tg_companies, samples=tg_samples, voice=voice_transcribe_tg,
+                     voice_ready=voice_model_ready, api_base=lambda: (os.environ.get("MIS_TELEGRAM_API") or CFG.get("telegram_api_base") or TGB.DEFAULT_API),
+                     log=lambda *a: print(*a, flush=True), short=qa3.co_short, ops=OWNER,
+                     admin={"status": mis_status, "remove_company": remove_company,
+                            "companies": lambda: [{"id": c["id"], "name": c["name"]} for c in WH.companies()]}, brief=tg_brief)
+
+
+def telegram_post(path, d):
+    if path == "token":
+        TG_TOKENS.save(d.get("token"))
+        r = TG.test_token()
+        TG.restart()
+        return {"ok": True, "saved": True, "test": r}
+    if path == "test":
+        return TG.test_token(d.get("token"))
+    if path == "remove":
+        TG_TOKENS.clear()
+        TG.restart()
+        return {"ok": True, "env_token": TG_TOKENS.source() == "environment variable"}
+    raise ValueError("unknown action")

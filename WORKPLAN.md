@@ -11,7 +11,7 @@ those need decisions and accounts.
 ```
 cd app && for t in _tests/test_*.py; do python3 -W ignore "$t" > /tmp/t.log 2>&1; echo "$t $?"; done
 ```
-plus, from P0-3 on: `cd app && python3 -m pytest _tests/test_snapshots.py -q`.
+plus, from P0-3 on: `cd app && python3 -m pytest _tests/test_snapshots.py -q`. (P1-4 added `test_migrations.py`; it runs in the loop above.)
 
 ---
 
@@ -54,6 +54,9 @@ equals stored output.
 **P0-6 CI.** GitHub Actions workflow: Python 3.12 on Ubuntu and Windows, builds the fixture, runs the full test
 command and the snapshot tests on every push to `dev` and on PRs.
 *Done when:* the workflow is green on `dev`.
+*Owner decision (5 Dec 2026, Q1/Q2):* re-record the snapshots once with Python 3.12 (`MIS_SNAPSHOT_UPDATE=1`;
+3.12+ sums floats more precisely, 1–2 paisa differences). Fix `data_version` so it changes on every write (add a
+counter when the clock repeats; Windows clock ~15 ms steps served stale cached answers).
 
 ## Phase 1 – restructure (snapshot tests must stay green after every commit)
 
@@ -68,6 +71,9 @@ owner settings, sync control) and keep `mis.py` as start-up only. Pure moves; no
 **P1-3 FastAPI server.** Serve the exact same routes, status codes, headers and bodies with FastAPI + uvicorn bound
 to 127.0.0.1, including the localhost-only guard and the custom-header check on admin POSTs. Keep the old server
 behind `--legacy-server` until this task is done, then remove it in the same task.
+*Decision (6 Dec 2026, Q3 option (a), taken in the owner's absence; owner may reverse):* keep the old server as an
+automatic fallback (used when FastAPI/uvicorn are not installed, or with `--legacy-server`) until the Phase 2
+installer bundles FastAPI; remove it then. Reason: no client PC has FastAPI yet, so removing it would break `OPEN MIS.bat`.
 *Done when:* snapshot tests pass against the FastAPI server; manual smoke list in PROGRESS.md (open /, /v2,
 /companies, /access, /owner-setup, /telegram-setup).
 

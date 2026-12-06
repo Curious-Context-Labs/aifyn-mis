@@ -13,8 +13,10 @@ This FY, Last FY), it checks that:
 With Chrome available it also opens the Today screen (1024 and 1366 wide) and checks the toolbar is not clipped or painted
 over, no visible text says "last FY" / "this FY" / "last month" … without a year, the Cash tile's today figure equals the
 runway's Today bar, and the runway headline matches its bars."""
-import os, re, sys, json, datetime as dt, unittest, urllib.request, urllib.parse
-URL = os.environ.get("MIS_URL", "http://127.0.0.1:8766")
+import os, re, sys, json, datetime as dt, unittest, urllib.request, urllib.parse, importlib.util
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import books
+URL = books.url()                  # MIS_URL, else the running dashboard, else a throw-away one on the test books
 NO_UI = "--no-ui" in sys.argv
 if NO_UI:
     sys.argv.remove("--no-ui")
@@ -151,6 +153,7 @@ class Labels(Base):
 
 
 @unittest.skipIf(NO_UI or not os.path.exists(CHROME), "headless Chrome not available or --no-ui")
+@unittest.skipIf(importlib.util.find_spec("playwright") is None, "needs the Python playwright package")
 class Screen(Base):
     JS = r"""()=>{
      const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"};

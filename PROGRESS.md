@@ -2,15 +2,604 @@
 
 Newest entry at the top. Each unattended run adds one entry.
 
+**Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
+
 ## Status
 
 | Task | State |
 |---|---|
-| P0-1 … P1-7 | not started |
+| P0-1 Baseline report | done (2 Dec 2026) |
+| P0-2 Mock Tally item lines | done (3 Dec 2026) |
+| P0-3 Synthetic books | done (3 Dec 2026) |
+| P0-4 DB-backed tests on synthetic books | done (3 Dec 2026) |
+| P0-5 Snapshot tests | done (4 Dec 2026) |
+| P0-6 CI | done (5 Dec 2026) |
+| P1-1 Package and config | done (5 Dec 2026) |
+| P1-2 Split `mis.py` | done (6 Dec 2026) |
+| P1-3 FastAPI server | done (6 Dec 2026): FastAPI default; built-in server kept as automatic fallback (Q3 option (a)) |
+| P1-4 Migrations | done (6 Dec 2026) |
+| P1-5 Book source and capabilities | done (6 Dec 2026) |
+| P1-6 Connector contract | done (6 Dec 2026) |
+| P1-7 Owner name to settings | done (6 Dec 2026) |
 
 ## Blocked / questions
 
-(none yet)
+(none open)
+
+**Q3 (P1-3) – decided 6 Dec 2026 in the owner's absence, option (a)**: the built-in standard-library server stays as an
+automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-server` forces it) until the Phase 2
+installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
+
+(Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-06 UTC – review fixes, AiFyn page titles, demo kit (interactive session)
+
+- **Code review of PR #1** (Phase 0-1). Fixed (`f266bb6`):
+  - after an update, the owner was shown by name because no settings file had `owner_names`; the owner setup page now
+    has an "Owner's name(s)" field (`POST /api/owner/owner-names`) and `/api/owner/settings` returns `owner_names`;
+  - `migrate()` crashed a second copy of the app started at the same moment (duplicate column); it now treats a
+    migration that another copy just applied as done;
+  - a migration file with a bad name is now an error instead of being skipped;
+  - `Ops.save()` resets the owner-name cache.
+  Left as is (minor, noted): FastAPI reads a whole POST body before the routes' size caps; a route that sends no reply
+  gives 500 under FastAPI where the old server closed the connection.
+- **Branding:** every page `<title>` (and the v2 `document.title`) now reads "… MIS Tool by AiFyn". Snapshots unchanged.
+- **Demo kit:** `tools/demo.py` / `DEMO.bat` run the tool on the synthetic books in a throw-away copy (`demo/`,
+  git-ignored), "today" 20 Nov 2026, Tally never contacted, port 8790; works with plain Python (built-in server
+  fallback). `docs/DEMO.md`: a 10-minute walk-through, tested questions (English and Hinglish), questions to avoid
+  (known rule-engine gaps: filtered receivables, `kisko paise dene hain`, combined "sale and collection", stock), and
+  talking points. `docs/demo/*.jpg`: 12 screens captured from the demo (synthetic data only).
+
+**Tests (local, macOS, Python 3.14):** full command 22/22 files exit 0; snapshots 87 passed.
+
+## 2026-12-06 UTC – Phase 1 finished: P1-3 closed, P1-4 … P1-7 done (interactive session, not a scheduled run)
+
+The owner asked for the project to be finished in one go while away; the scheduled cloud runs were paused for this
+session so they would not push at the same time (re-enable on the routine page if wanted; nothing is left for them up
+to P1-7).
+
+- **P1-3** closed with Q3 option (a) (see Blocked / questions). No code change.
+- **P1-4** (`980a546`): `app/migrations/0001_initial.sql` = the 29 Nov schema text exactly (moved out of
+  `warehouse.SCHEMA`); `warehouse.migrate()` applies `NNNN_name.sql` files in order, once each, recorded in
+  `schema_version`; a failing migration rolls back. `Warehouse()` calls it on open. New `_tests/test_migrations.py`
+  (numbering, fresh DB, a DB built the 29 Nov way upgrades in place with data intact and ends with the same schema as
+  a fresh one, rollback). **Checked by hand:** a fixture built by the pre-change code (git worktree at commit `078bbf7`, the
+  commit before P1-4) opened by the new code, migrated, and passed all 87 snapshots. Fixture digest unchanged
+  (`26ff83afaa94cfc2`).
+- **P1-5** (`fbe213a`): migration `0002_book_source.sql` adds `source` ('tally'), `source_ref` (Tally company name),
+  `capabilities` ('accounts,documents,items'), `enabled` (1) to `companies`; new books get `source_ref` = name.
+  Snapshots unchanged.
+- **P1-6** (`963d2a1`): `connectors/base.py` (contract: discover, full, incremental, reconcile, status,
+  capabilities, with the rules written in its docstring); `connectors/tally/__init__.py` `TallyConnector` wraps the
+  sync engine; `tally_sync.py` moved with `git mv` to `connectors/tally/sync.py` and the old name is an alias of the
+  same module object (every `import tally_sync` keeps working, monkey-patching too). `_tests/connector_contract.py`
+  (reusable suite: identity, discover, full stamps source/capabilities, repeat is a no-op, new voucher arrives with
+  incremental, deleted voucher goes with reconcile, summaries == entries, no write request to the source) runs in
+  `_tests/test_connectors.py` against Tally (mock Tally, synthetic Alpha Plywood) and a fake dict-backed source that
+  writes the warehouse tables directly. Checked that the suite fails for a broken fake (reconcile does nothing) and
+  for an unknown capability. The app itself still drives `SyncEngine` directly (unchanged); switching the app to call
+  connectors is a later task.
+- **P1-7** (`5cdfef5`): `ops.Ops.is_owner_person` reads `owner_names` from `data/owner_settings.json` (default `[]`,
+  re-read when the file changes); `OWNER_NAMES` removed; "Master Code" rule unchanged. Example settings file shows the
+  key. `test_night` writes the setting for its app copy and its unit `Ops`; new `_tests/test_owner_settings.py`.
+  **Behaviour note:** on a PC whose settings file has no `owner_names`, a person named like the owner is now shown by
+  name until the owner adds their name there (or uses the "Master Code" note).
+- `pyproject.toml`: ships `app.connectors`, `app.connectors.tally` and `migrations/*.sql`; `test_package` now checks
+  `app` is the first package.
+
+**Tests (local, macOS, Python 3.14, venv with the pinned packages):** full command **22/22 files exit 0** (19 +
+`test_migrations`, `test_connectors`, `test_owner_settings`); snapshots **87 passed**. Fixture digest unchanged.
+Local pitfall seen once: a stray empty `app/data/mis_warehouse.db` makes `books.py` treat it as real books and many
+tests fail; delete it if that happens.
+
+**Phase 1 summary:** the app is a package with FastAPI serving the exact same routes, a migration-managed warehouse
+whose books know their source and capabilities, a connector contract proven on two different sources, and no client
+name left in code. Behaviour is unchanged (87 snapshots, server parity test). Next phases (installer and updates,
+relay and transcription, AI fallback) need the owner's decisions and accounts; see docs/ARCHITECTURE.md.
+
+## 2026-12-06 (3rd run) UTC – P1-3 FastAPI server (still partial; no change, waiting on owner for Q3)
+
+**Owner answer?** None. WORKPLAN.md is unchanged since 5 Dec (`7af53fd`); PR #1 has no reviews, no review comments
+and no issue comment newer than 4 Dec 07:38 UTC. So nothing was changed and P1-4 was not started (P1-3 is still the
+first task that isn't done).
+
+**What changed:** PROGRESS.md only (this entry and the Status row).
+
+**Tests:** not re-run locally (no code change since `fc7c8dd`; last local result 19/19 files exit 0, snapshots 87
+passed on FastAPI and on the old server). **CI on `b4c1089`** (runs 47619904834 push, 47619908386 PR): **success**,
+Ubuntu and Windows, Python 3.12, so the FastAPI server also passes on Windows.
+
+**Next:** the owner answers Q3 (recommended: (a) keep the old server as an automatic fallback until the Phase 2
+installer bundles FastAPI) in WORKPLAN P1-3 or on PR #1. The next run then finishes P1-3 and goes on to P1-4.
+
+## 2026-12-06 (later run) UTC – P1-3 FastAPI server (partial; blocked on Q3)
+
+**What changed** (commit `fc7c8dd`):
+- `web_handler.py`: the route code is now a server-independent `Routes` class (one object per request: raw path,
+  headers, a body reader; the reply is kept as status/body/content type). The route bodies are unchanged except
+  `self.rfile.read(n)` → `self._read(n)`. `Handler` (old server) is a thin adapter that sends `Routes`' reply with
+  the same 4 headers as before (`response_headers`).
+- New `web_app.py`: FastAPI app with docs / redoc / openapi turned off. One catch-all GET/POST route passes the raw
+  request target, headers and body to `Routes` in a worker thread (the routes are blocking, as in the threaded old
+  server). Other methods (PUT, DELETE, OPTIONS, …) get 501 as before, so no CORS pre-flight succeeds.
+  `FastServer` binds 127.0.0.1 itself (exclusive bind on Windows, as `MisServer`) and runs uvicorn on that socket
+  (log level warning, no access log, no `Server` header), with the same calls as http.server.
+- `mis.py`: FastAPI by default; `--legacy-server`, or fastapi/uvicorn not importable, uses the old server
+  (prints "FastAPI / uvicorn not installed - using the built-in server"). Port fallback and the "already running"
+  check work as before.
+- Snapshot test now starts `web_app.FastServer` (`MIS_SNAPSHOT_SERVER=legacy` runs it against the old server).
+  No snapshot changed.
+- New `_tests/test_server_parity.py`: both servers in one process on the synthetic books; ~40 GETs (every page,
+  v1/v2 API reads, ask, unknown paths), foreign `Host` header, 12 POSTs (admin POSTs with and without `X-MIS`,
+  bad bodies, unknown actions): status, Content-Type/Length, Cache-Control, nosniff and body must be identical
+  (only the `"ms"` timing of /api/ask is masked). Checked that it fails (59 failures) when FastAPI drops the headers.
+- Pins: fastapi 0.163.2, uvicorn 0.54.0, pydantic 2.14.3 (all released 2+ weeks ago) in `requirements-dev.txt`
+  (so CI installs them), `requirements.txt`, and pyproject extras `server` / `dev`. `dependencies = []` kept
+  (test_package checks it; the app still runs stdlib-only through the fallback). README_FOR_DEVELOPER: one line.
+
+**Tests (local, Linux, Python 3.13):** full command **19/19 files exit 0** (18 + `test_server_parity.py`;
+`test_night`, `test_telegram`, `test_stock_sync` start `mis.py` as a process, so they ran on FastAPI);
+snapshots **87 passed on FastAPI** and **87 passed on the old server**.
+**Manual smoke** (copy of app/ on the synthetic books), for FastAPI, `--legacy-server` and FastAPI-missing:
+`/`, `/v2`, `/companies`, `/access`, `/owner-setup`, `/telegram-setup`, `/api/meta`, `/api/v2/overview`,
+`/api/telegram/status`, `/api/sync/status` all 200; unknown path 404; admin POST without `X-MIS` 403; foreign
+`Host` 403; warm-up ran; Ctrl+C stops cleanly. Port taken → next port; second start → "already running".
+
+**Known differences (not in bodies or the MIS's headers):** FastAPI speaks HTTP/1.1 with keep-alive (old: 1.0,
+one request per connection) and sends no `Server` header (old: `BaseHTTP/0.6 Python/…`); the 501 body for unknown
+methods is plain text (old: an HTML error page); a request that crashes outside the routes' own try (e.g. a
+non-number Content-Length) now gets 500 instead of a dropped connection. fastapi 0.163 pulls in
+`opentelemetry-api` (API only, does nothing without an SDK; no network).
+
+**Not done:** removing the old server (Q3). Not run on Windows locally; CI will show it.
+
+**Next:** owner answers Q3; then finish P1-3 (remove or keep the fallback as decided), then P1-4 Migrations.
+
+## 2026-12-06 UTC – P1-2 Split `mis.py` (done)
+
+**What changed** (commit `4939a32`): pure moves, no logic edits.
+- `app/mis.py` is now start-up only: `warm_up_loop`, `MisServer`, `who_is_on`, `stop_old_versions`, `main`
+  (1577 → **214 lines**). It still exposes `MisServer` and `Handler` (the snapshot test uses them).
+- New flat modules in `app/` (flat, like the other modules, so the plain-name imports and `pyproject.toml` need no change):
+  `web_core` (config, warehouse, analytics/mgmt/ratios/ux/parties objects, sync engine, `today`, request helpers,
+  `APP_ID`), `web_dashboard` (overview, ageing, meta, drill, list, attention), `web_mgmt` (management dashboard,
+  statements, ratios incl. v2, forecast, closing stock store), `web_voice`, `web_people` (access codes, WhatsApp
+  bot/channel/tunnel, activity-log answer text), `web_telegram` (Telegram bot, token store, `OWNER` object, admin
+  helpers), `web_owner` (owner settings, licence banner), `web_sync` (Companies page: Tally companies, remove company),
+  `web_handler` (the `Handler` class with every route).
+- Done by a script that copied line ranges of the old file; a second script checked that **all 94 top-level
+  statements are AST-identical** to the original and each lives in exactly one module (only `HERE` is defined in both
+  `mis.py` and `web_core.py`, same folder so same value). Objects are still created in the same order at start-up.
+  No module imports `mis` (so running `mis.py` as a script cannot build the objects twice).
+- `_tests/stress_endpoints.py` (manual timing script, not in the test command) now swaps the warehouse in
+  `web_core` / `web_dashboard` instead of `mis`.
+
+**Tests (local, Linux, Python 3.13):** baseline before the change 18/18 files exit 0, snapshots 87 passed. After:
+full command **18/18 files exit 0**; snapshots **87 passed, twice**. Manual smoke on the synthetic books:
+`/`, `/v2`, `/companies`, `/access`, `/owner-setup`, `/telegram-setup`, `/api/meta`, `/api/v2/overview`,
+`/api/telegram/status`, `/api/sync/status` all 200; unknown path 404; admin POST without `X-MIS` 403; foreign
+`Host` header 403; warm-up ran ("dashboard ready").
+
+**Uncertain:** module names (`web_*`) are my choice; P1-3 (FastAPI) will likely reshape `web_handler` anyway.
+Not run on Windows locally; CI will show it.
+
+**Next:** P1-3 FastAPI server.
+
+## 2026-12-05 (evening run) UTC – P1-1 Package and config (done)
+
+**What changed** (commit `59cec04`):
+- `pyproject.toml`: name `aifyn-mis`, version 0.1.0, Python >= 3.10, `dependencies = []` (core app is standard
+  library only). Optional extras `voice` / `charts` copy `requirements.txt`; `dev` copies the exact pin in
+  `requirements-dev.txt` (`pytest==8.3.4`). setuptools package `app` with its html/json/csv/gs/txt/md/bat files.
+  No `[tool.pytest]` section on purpose (it would move pytest's rootdir for `python -m pytest` run from `app/`).
+- `app/__init__.py`: puts `app/` on `sys.path` (same as `mis.py` already does) so the modules' plain-name imports
+  (`import warehouse`) work under `import app.mis`. Nothing else runs; importing starts no threads.
+- New test `app/_tests/test_package.py` (unittest): pyproject metadata, and `import app, app.qa3, app.warehouse,
+  app.mis` in a throw-away copy of `app/` (importing `mis` opens the files in `data/`).
+- Entry points unchanged: `OPEN MIS.bat`, `OPEN MIS NEW.bat`, `app/*.bat` and `py mis.py` all still `cd` into `app/`
+  and run `mis.py` as a script. No app code was edited.
+
+**Tests (local, Linux, Python 3.13):** full command **18/18 files exit 0** (17 before + `test_package.py`);
+snapshots **87 passed**. Manual: `python3 mis.py --no-browser --no-sync` serves `/` (200) and `/v2` (200).
+The full test command in WORKPLAN.md is a glob, so it picks up the new file without a change.
+
+**Uncertain:** "pinned requirements": `requirements-dev.txt` was already exact. `requirements.txt` has only the
+optional extras faster-whisper / matplotlib (not in WORKPLAN's allowed list, and `install_voice.py` installs them
+unpinned with `--upgrade`), so I left them as minimum versions rather than guess pins that might not have wheels for
+the owner's Python 3.14. FastAPI / uvicorn / pydantic get exact pins in P1-3, when they are first used.
+
+**Next:** P1-2 Split `mis.py`.
+
+## 2026-12-05 (owner answer) UTC – P0-6 CI (done)
+
+**Owner answer:** in the session the owner said "go with your recommendations on both". Recorded in WORKPLAN P0-6.
+
+**What changed:**
+- Q2: `warehouse.py` new `Warehouse.bump_data_version()`. It uses the time as before, and when the time repeats
+  (Windows clock ~15 ms steps) it adds `#1`, `#2`, …, so the cache version changes on every write. It replaces the
+  5 `kv_set("data_version", repr(time.time()))` calls in `warehouse.py` and 1 in `mis.py`. The version is only
+  a cache key (`analytics.Analytics.version`), so no figure changes. New test
+  `test_ratios.TestDataVersion` fakes a frozen clock and checks 3 writes give 3 versions.
+- Q1: snapshots re-recorded with Python 3.12 (`MIS_SNAPSHOT_UPDATE=1`). Checked value by value: exactly the
+  14 values in 3 files listed in Q1 (`all__overview` taxes `neg_total`; `c2__forecast`, `c2__ux_parties`
+  weeks / `next4` / `later_3m` 1–2 paisa). `c1__mgmt_ratios` and `c1-2__mgmt_ratios` are rewritten too, but only
+  `-0.0` → `0.0` in one comparison value (equal numbers; the test passed either way).
+- Local runs on Python 3.11 will now show the 3 files as different (expected, option a).
+
+**Tests (local, Linux, Python 3.13):** full command **17/17 files exit 0**; snapshots **87 passed**.
+
+**CI on `8bfdad4`:** run 47516504241 (push) and 47516509041 (PR): **all 4 jobs green**, Ubuntu and Windows,
+Python 3.12 (Windows ~16–22 min, Ubuntu ~7 min). Done-check "workflow green on `dev`" met.
+
+**Next:** P1-1 Package and config.
+
+## 2026-12-05 (3rd run) UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
+
+**Owner answer?** None. WORKPLAN.md is unchanged since 2 Dec (`e3996f6`); PR #1 has no reviews, no review comments, and no
+issue comment newer than 4 Dec 07:38 UTC. Nothing else was changed, and P1-1 was not started.
+
+**What changed:** PROGRESS.md only (this entry and the Status row).
+
+**Tests:** not re-run (no code change since `4bc8687`; last local result 17/17 files exit 0 and 87 snapshots passed on Python 3.11).
+
+**Next:** the owner answers Q1 and Q2 in WORKPLAN P0-6. The next run then applies the answer, finishes P0-6 and goes on to P1-1.
+
+## 2026-12-05 (later run) UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
+
+**Owner answer?** None. WORKPLAN.md is unchanged since 2 Dec (`e3996f6`), and PR #1 has no reviews and no comments newer than 4 Dec 07:38 UTC.
+Nothing else was changed, and P1-1 was not started.
+
+**What changed:** PROGRESS.md only (this entry and the Status row).
+
+**Tests:** not re-run (no code change since `4bc8687`; last local result 17/17 files exit 0 and 87 snapshots passed on Python 3.11).
+
+**Next:** the owner answers Q1 and Q2 in WORKPLAN P0-6. The next run then applies the answer, finishes P0-6 and goes on to P1-1.
+
+## 2026-12-05 UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
+
+**Owner answer?** None. WORKPLAN.md is unchanged since 2 Dec. PR #1's newest comment is from 4 Dec 07:38 UTC and there are
+no reviews. So nothing was changed, and P1-1 was not started (P0-6 is still the first task that isn't done).
+
+**What changed:** PROGRESS.md only (this entry and the Status row).
+
+**Tests:** not re-run (no code changed since `4bc8687`; last local result 17/17 files exit 0 and 87 snapshots passed on
+Python 3.11). Latest CI on `069d816` (runs 47378121662 / 47378114138): failure, the same Q1 snapshot cases on both OSes
+and the Q2 `test_ratios` cache flake on Windows.
+
+**Next:** the owner answers Q1 and Q2 in WORKPLAN P0-6 (see "Blocked / questions"). The next run then applies the answer,
+finishes P0-6 and moves on to P1-1.
+
+## 2026-12-04 ~18:00 UTC – P0-6 CI (still partial; no change, waiting on owner for Q1 and Q2)
+
+**Owner answer?** None. WORKPLAN.md is unchanged since 2 Dec (P0-6 text the same), and PR #1 has no new comment
+or review since 07:38 UTC. So per the rules nothing was changed: no snapshot re-record, no app change, P1-1 not started.
+
+**What changed:** PROGRESS.md only (this entry). No code or test changes.
+
+**Tests:** not re-run locally (no code changed since the last entry: 17/17 files exit 0 and 87 snapshots passed on
+Python 3.11). CI on `4bc8687` (runs 47330533927 and 47330542680, push + PR):
+- Ubuntu: 16/17 in both runs; only the 3 Python 3.12 snapshot cases (Q1).
+- Windows: 15/17 in both runs; `test_ratios.test_fetch_stub_with_fake_tally` (43000.0 != 1.0) failed in **both**
+  runs, plus the 3 snapshot cases. So the Q2 `data_version` clock collision now shows on every Windows run lately,
+  not just once in a while; `test_night` passed in both.
+
+**Next:** unchanged. The owner decides Q1 (recommended: re-record the snapshots on Python 3.12) and Q2 (a WORKPLAN task
+to make `data_version` change on every write, e.g. a counter added to it, or make Windows CI advisory). Say it
+in WORKPLAN P0-6 and the next run will do it and then finish P0-6.
+
+## 2026-12-04 ~12:00 UTC – P0-6 CI (still partial; blocked on Q1 and the test_ratios half of Q2)
+
+**Owner answer?** None yet. WORKPLAN P0-6 is unchanged, and PR #1 has no reply to Q1 or Q2, so the snapshots and
+app code are left alone. P1-1 not started, because P0-6 is the first task that isn't done.
+
+**What changed (test only):** `app/_tests/test_night.py` item8 now sleeps 50 ms after `/brief off` before it takes
+`t1`. On Windows the clock moves in ~15 ms steps, so the bot's own reply ("Daily brief is off…") could carry the same
+timestamp as `t1` and be counted as a brief. The assertion is unchanged.
+
+**Tests:**
+- Local (Linux, Python 3.11): full command **17/17 files exit 0**; snapshots **87 passed** (same as baseline).
+  (`pytest` had to be installed from `requirements-dev.txt` first; without it the plain-script run of
+  `test_snapshots.py` exits 1.)
+- CI run 47327988771 (`ac16649`): **Ubuntu 16/17** (only the 3 Python 3.12 snapshot cases, Q1). **Windows 15/17**:
+  `test_night` now passes (0, 105 s); `test_ratios.test_fetch_stub_with_fake_tally` failed again (43000 != 1,
+  data_version clock collision, Q2), plus the same 3 snapshot cases. Before this run Windows was 14/17.
+
+**Next:** waiting on the owner for Q1 (how to handle snapshot float drift) and Q2 (a WORKPLAN task to fix
+`data_version`, or make Windows advisory). Then finish P0-6 and go on to P1-1.
+
+## 2026-12-04 UTC – P0-6 CI (partial; blocked on Q1, Q2)
+
+**What changed:**
+- New `.github/workflows/tests.yml`: on push to `dev`, on PRs, and by hand (workflow_dispatch). Matrix Ubuntu + Windows,
+  Python 3.12. Installs `requirements-dev.txt` and builds the synthetic books (`tools/make_fixture_db.py`). Runs the full
+  test command, which reports every file's exit code, prints the end of each failing file's output and fails the job
+  if any file fails. Then runs `pytest _tests/test_snapshots.py -q`. Logs are uploaded on failure.
+  `PYTHONIOENCODING=utf-8` (logs are redirected to files, and Windows would otherwise use cp1252 and fail on "₹").
+  `core.autocrlf false` so Windows checks out the same bytes. No secrets used. `.gitignore`: `_ci_logs/`.
+- `app/_tests/test_night.py`: two `open()` calls on the Sheet mock's state file now pass `encoding="utf-8"`
+  (failed on Windows: cp1252 default). Test-only fix; no assertion changed.
+
+**Tests:**
+- Local (Linux, Python 3.11): full command **17/17 files exit 0**; snapshots **87 passed** (same as baseline).
+- CI run 47288015917 (last): **Ubuntu 16/17** (only `test_snapshots` fails: 3 of 87, see Q1). **Windows 14/17**
+  (`test_snapshots` 3 of 87 as on Ubuntu; `test_ratios` 1 failure and `test_night` 225/226, both intermittent, see Q2).
+  Run 47285549365 before it: Windows `test_ratios` passed; `test_night` failed on the encoding bug (fixed since).
+- Done-check "workflow green on dev" **not met**, so the task is not done.
+
+**Next:** after the owner answers Q1 (and Q2), finish P0-6: apply the chosen snapshot option and re-check CI.
+Then P1-1.
+
+**Uncertain / notes:**
+- `test_telegram` takes ~330 s on Linux and Windows (it sits waiting most of the time), and `test_night` ~85 s.
+  On Windows, several HTTP tests take 40–150 s. The job timeout is 40 min, and a whole run takes ~15 min.
+- The full test command runs `test_snapshots.py` as a plain script as well as through pytest (as before), so a
+  snapshot failure shows twice.
+
+## 2026-12-04 UTC – P0-5 Snapshot tests (done)
+
+**What changed (tests only; no app code touched):**
+- New `app/_tests/test_snapshots.py` (pytest; also runs as a plain script like the other test files). It builds the
+  synthetic books fresh (`tools/make_fixture_db.py`, ~2 s) into a throw-away copy of `app/`, config: `today_override`
+  2026-11-20, `ollama` off, `voice` off, no auto-sync, Tally port = an unused port. Imports that copy's `mis.py`
+  in-process and serves it with `mis.MisServer` on a free port in a thread.
+- Calls, for company sets all / 1 (Acme) / 2 (Alpha Plywood) / 3 (Beta Infra) / 1,2 and periods mtd, lm, qtd, fy, lfy
+  (Performance/Statements/Ratios: mom, mom Oct, qtd, ytd, ytd Mar = last FY, ttm; cmp prev and ly), both `/api/*` and
+  `/api/v2/*`: overview, bridge, drill (10 metrics), list (13 kinds), aging, attention, mgmt, mgmt/is, mgmt/bs,
+  mgmt/ratios, mgmt/stock (default + FY 24/25/26), mgmt/forecast, sample_questions, search; `/api/ux/` brief, movers,
+  alerts (± since), parties (rec/pay), parties/list (tabs, sorts, search, paging), party (3 largest per side);
+  meta; ledger (largest receivable, payable, bank and expense account of each company, every period).
+- Asks 168 distinct questions (asserted ≥ 150) per company set via `/api/ask` and `/api/v2/ask`: `qa3.HELP`, the
+  Ideas catalogue of every set (what `test_sample_questions.py` asks), voice `index.json` texts, 54 Hinglish and 20
+  English variants; plus 10 period-dependent questions × 5 dashboard periods. 3,700+ replies in all.
+- Snapshots: `app/_tests/snapshots/*.json`, 87 files (one per company set × endpoint group, plus meta, ledger), one
+  reply per line, sorted keys. Removed before storing/comparing: `ms`, `pid`, `folder`, `last_sync`,
+  `last_full_sync`, `last_deep_sync`, `sync`, `tally_reachable`, `voice`, `db_mb`, `fetch`; date-times with a time of
+  day inside text (sync / fetch times) become `<time>`. To rewrite them: `MIS_SNAPSHOT_UPDATE=1` (only when a task
+  changes behaviour on purpose).
+- `requirements-dev.txt`: `pytest==8.3.4`.
+
+**Tests:** full command from WORKPLAN.md: **17 of 17 files exit 0** (16 + the new snapshot file; baseline 16/16).
+`python3 -m pytest _tests/test_snapshots.py -q`: **87 passed** (~21 s), twice in a row. Done-check: changing the
+"kab tak" rule in `qa3.LAST_ENTRY_RE` made 5 tests fail (the `__ask` file of every company set); reverted.
+
+**Next:** P0-6 – CI (GitHub Actions, Python 3.12, Ubuntu + Windows).
+
+**Uncertain / notes:**
+- The snapshots are 23 MB on disk (~2.6 MB compressed; most is the ratio sheets, ~90 KB per reply). Kept full coverage
+  as the task asks; if repo size matters, fewer ratio/statement combinations could be snapshotted.
+- Snapshots were made with Python 3.11 on Linux. Windows / Python 3.12 in CI (P0-6) might differ in float rounding or
+  ordering; if so P0-6 will record it rather than edit snapshots.
+- 12 of the questions currently get the generic help reply (e.g. "Closing stock", "Working capital", some Devanagari
+  voice texts, "<party name> balance" from HELP). The snapshot records today's behaviour; not changed.
+- Running the test from the plain-script loop runs it a second time next to the separate pytest command (~20 s).
+
+## 2026-12-03 UTC – P0-4 DB-backed tests on synthetic books (part 2 of 2; task done)
+
+**What changed (test code only; no app code touched):**
+- `test_sync.py`: without arguments it syncs the main synthetic company (`tools/make_fixture_db.py`, Acme) through the
+  mock Tally into a temp DB: backfill → incremental → alter/delete/add → incremental → deep check → DB == book.
+  It used to only print; now it exits non-zero when one of its printed checks is False. With `<folder> <db>` it
+  runs as before (mock Tally now on a free port instead of 9901).
+- `test_stock_sync.py`: books via `books.DB`, `today_override` on the synthetic books; real ids 11 / 10 → roles
+  main (Acme) / new_fy (Alpha Plywood). On the synthetic books the fetched month-end stock is deleted **in the
+  throw-away copy** first, so the test starts from books without stock values (as the real books do) and adds its own.
+  (Alpha Plywood as company "11" failed "inventory days in October": its October purchases are smaller than the
+  test's ₹20 L stock increase, so cost of goods sold went negative; Acme fits the test's values.)
+- `test_telegram.py`: books via `books.DB`, roles ALPHA 11 → new_fy (Alpha Plywood), ZETA 9 → main (Acme),
+  Infra 3 → stale (Beta Infra); `books.today()` for the ask comparison dates.
+- `test_night.py`: books via `books.DB`, `books.today()`; company under test = main (Acme) with its fetched stock
+  cleared in the copy (EPSILON on the PC has no closing stock entered; item 2 checks that message).
+
+**Skips on the synthetic books / this environment (added this run):**
+- `test_telegram` voice-note checks – need `faster-whisper` and `app/models` (in requirements.txt, not on WORKPLAN's
+  allowed list, not installed here). Also: `voice/index.json` lists `hien_cash_alpha.ogg` and other samples removed
+  from the repo (they spoke real names); those entries are skipped by name when the voice checks run.
+- `test_telegram` chart checks (3) and `test_night` chart-render checks (4) – need `matplotlib` (same reason).
+- `test_stock_sync` "stale company" block – needs a company whose books end on 31 Mar before this FY; the synthetic
+  stale company ends 14 Aug 2026 (existing graceful skip). Playwright page checks – Python `playwright` not installed.
+- `test_night` item 2 "offer the latest FY with stock" – existing graceful path: no synthetic company has stock at two
+  FY ends without stock this FY.
+- From part 1 (unchanged): `test_ratios.test_stock_store_priority_and_effect`, `test_ratios.test_migration_on_old_db`,
+  `test_v2_consistency.Screen`.
+
+**Tests (full command from WORKPLAN.md, no dashboard running, no real books):** **16 of 16 files exit 0**
+(previous run 12 / 4; baseline table A 10 / 6). access 26/26, ask_period 6, cash_bank 8, cash_cc 6, item_sales 24,
+mgmt 12, month_year 16, night 226/226, ratio_panels 3, ratios 13 (2 skipped), sample_questions 1, stock_sync 54/54,
+sync OK (3,511 vouchers book = DB), telegram 123/123, ux 8, v2_consistency 4 (1 skipped).
+Snapshot tests do not exist yet (P0-5).
+
+**Done-check:** every test file runs on the fixture with no errors; skips listed above and in part 1.
+
+**Next:** P0-5 – snapshot tests (`_tests/test_snapshots.py`).
+
+**Uncertain / notes:**
+- The skip-when-not-installed guards for faster-whisper / matplotlib also apply on the owner's PC if those packages
+  are missing there (before, the checks would fail). With them installed nothing changes.
+- CI (P0-6) will not have matplotlib / faster-whisper unless the owner wants them installed there; adding
+  `matplotlib` to WORKPLAN's allowed packages would let the chart checks run in CI.
+- `test_sync.py` with a real folder still uses the old ledger names for the added voucher; untested here (no folder).
+
+## 2026-12-03 UTC – P0-4 DB-backed tests on synthetic books (part 1 of 2)
+
+**Split:** part 1 (this run) = shared helper + the nine test files that read the books in-process or talk to the
+dashboard. **Part 2 (next run)** = `test_night.py`, `test_stock_sync.py`, `test_telegram.py` (each copies the app and
+the books itself and hard-codes real company ids such as 10 / 11; ~54 id references) and `test_sync.py` (needs a
+folder argument). These four still fail at import exactly as in the baseline.
+
+**What changed (test code only; no app code touched):**
+- New `app/_tests/books.py`:
+  - Test books: `MIS_TEST_DB` if set → else `app/data/mis_warehouse.db` (real books on the owner's PC) → else the
+    synthetic `app/data/fixture_books.db`, built on demand with `tools/make_fixture_db.py`. Synthetic books are
+    recognised by their three company names.
+  - Roles instead of real ids: `books.cid("main", real=5)` (Acme Trading: full books, CC/OD, 2 banks, FD, loans),
+    `"new_fy"` (Alpha Plywood, books from 1 Apr 2026), `"stale"` (Beta Infra, last entry 14 Aug 2026).
+    `books.pick(real, fixture)` for facts of the real books. On real books every call returns the old value.
+  - `books.url()`: `MIS_URL`, else the dashboard on 127.0.0.1:8766 if running (old behaviour), else a throw-away copy
+    of the app on a free port with a copy of the test books (`today_override` 2026-11-20 on the synthetic books),
+    stopped and deleted at exit. So the HTTP tests no longer need a dashboard started by hand.
+- Adapted tests (intent kept):
+  - `test_cash_bank`: company 5 → role main; company 2 → new_fy; "≥ 3 bank accounts" → `pick(3, 2)` (synthetic
+    books have two banks).
+  - `test_mgmt` balance-sheet check: the remaining difference may equal the ledger openings (as before) **or** the
+    ledger openings + the books-opening stock (Tally's real opening difference; the synthetic books balance this way:
+    openings sum to −opening stock, difference 0).
+  - `test_ratio_panels`: "WC gap − NWC = CC/OD" is not compared when the ratio itself says "Excludes <company>"
+    (same exception the file already uses for its other component checks). Found on "All companies": Alpha Plywood
+    has no books for FY 24-25 / 25-26, the ratio excludes it but the raw figures include its opening balances.
+  - `test_ratios`: hand check uses main + stale on the synthetic books (was "Delta" + "Beverages"); MPBF/Nayak
+    loop skips a company whose books start after FY 25-26 (Nayak is blank with a reason there); HTTP test uses
+    `books.url()` and role main instead of company 5.
+  - `test_sample_questions`: companies 11 / 11,9 / 3 → main / main,new_fy / stale; "today" = `books.today()`
+    (2026-11-20 on the synthetic books, wall clock on real books).
+  - `test_cash_cc`, `test_ux`, `test_v2_consistency`, `test_month_year`: only the books / URL lookup.
+- Skips on the synthetic books (listed as the task asks):
+  - `test_ratios.test_stock_store_priority_and_effect` – needs a company with a Stock-in-Hand **ledger** (opening
+    stock from the ledger, e.g. the real "Delta"); the synthetic companies keep stock with inventory only.
+  - `test_ratios.test_migration_on_old_db` – needs `_backup/.../mis_warehouse_small_orig.db` (unchanged skip).
+  - `test_v2_consistency.Screen` – needs the Python `playwright` package (not on WORKPLAN's allowed list).
+
+**Tests (full command from WORKPLAN.md, no dashboard running, no real books):** **12 files exit 0, 4 non-zero**
+(previous run: 11 / 5). Now passing on the synthetic books: access 26/26, ask_period 6, cash_bank 8, cash_cc 6,
+item_sales 24, mgmt 12, month_year 16, ratio_panels 3 (352 ratio panels audited), ratios 13 (2 skipped),
+sample_questions 1 (624 asks, all answered), ux 8, v2_consistency 4 (1 skipped). Non-zero, unchanged from
+baseline: night, stock_sync, telegram (need books: part 2), sync (needs arguments: part 2). Whole run ~11 s.
+
+**Next:** P0-4 part 2 – `test_night`, `test_stock_sync`, `test_telegram` onto `books.DB` / roles / `books.config_extra()`
+(on a first trial run against the fixture: night 224 pass / 5 fail – "till 3 Dec" shows the copy runs without
+today_override, plus chart-render checks; stock_sync and telegram stop on hard-coded ids 10/11), and make
+`test_sync.py` run on mock data without arguments (or skip with a reason when no folder is given).
+
+**Uncertain / notes:**
+- The fixture has no company with a Stock-in-Hand ledger, so the ledger-sourced opening-stock path is only tested on
+  real books. Adding such a company to `tools/make_fixture_db.py` would cover it (changes the fixture digest);
+  left for the owner to decide, not blocking.
+- `test_mgmt`'s widened balance-sheet check (accepts openings + opening stock) cannot be confirmed on real books here;
+  the old condition is still accepted, so real-book results cannot get worse.
+
+## 2026-12-03 UTC – P0-3 Synthetic books (done)
+
+**What changed:**
+- New `tools/make_fixture_db.py [out.db]` (default `app/data/fixture_books.db`, git-ignored). Generates three
+  companies with a fixed seed and runs them through the **real** `tally_sync.SyncEngine` against the mock Tally:
+  `backfill` → edits in "Tally" (2 vouchers altered, 3 deleted, 1 added; Acme only) → `incremental` → `deep_check`
+  (re-pulls Sep 2026) → `fetch_closing_stock` for every month-end up to today. Prints row counts / sums per table and
+  a digest. Build takes ~2 s.
+  - **Acme Trading Private Limited**: books from 1 Apr 2024, entries to 20 Nov 2026 (32 months, ~3,500 vouchers).
+  - **Alpha Plywood**: books start this FY (1 Apr 2026), last entry 19 Nov 2026.
+  - **Beta Infra**: stale, last entry 14 Aug 2026 (brief shows "stale_days" 98).
+  - Each has: 12 customers (one sub-group "Sundry Debtors - Retail") with pay lags from 8 days to never → bills in
+    every bucket 0-30 … 180+; 6 suppliers; a customer advance (Nu Projects) and a supplier advance (Omicron
+    Machinery); cash; two banks; a CC account (Bank OD A/c); an FD with quarterly interest; a mutual fund
+    (investments); term loan with EMIs; unsecured loan from "Owner Person"; CGST/SGST/IGST in/out with monthly set-off
+    and payment; direct and indirect expenses (one deliberate Oct 2026 repairs spike); depreciation each 31 Mar;
+    sales / GST sales / purchases with item lines; credit and debit notes with item lines; a cancelled invoice;
+    opening balances incl. opening stock (P&L opening balances the trial balance); bills master with credit periods;
+    month-end closing stock values served as the Stock-in-Hand group balance.
+  - "Today" is fixed at 2026-11-20 (`TODAY` in the script; use `today_override: "2026-11-20"` in config).
+- `app/_tests/mock_tally.py` (test helper): `MultiBook` (several companies in one mock Tally; company list shows all,
+  other requests routed by `SVCURRENTCOMPANY`) and replies to the closing-stock request (`MisStkRpt`) from
+  `Book.stock`. Single-book behaviour is unchanged (`company_xml` now built from `company_elem`).
+
+**Done-check:**
+- Two runs print byte-identical counts and sums (digest `26ff83afaa94cfc2`, checked with `diff`; also identical
+  for a different output path). Totals: 3 companies, 192 ledgers, 6,571 vouchers, 19,870 entries,
+  6,980 item lines, 365 bills, 72 closing-stock values.
+- Started a copy of the app (`--no-browser --no-sync`, `db_path` = fixture, `today_override` 2026-11-20) and called
+  every endpoint the `/v2` page uses (overview, brief, alerts, movers, parties rec/pay + lists + advances tabs,
+  party panel, ledger, mgmt, IS, BS, stock, ratios, forecast, aging, attention, list for each position, bridge,
+  drill, sample questions, ask) for `c=all,1,2,3`: all return data; every `positions` entry (cash_bank, od,
+  receivables, customer/supplier advances, payables, loans, taxes, fixed assets, investments, capital, FDs) is
+  non-empty. Remaining empty lists are genuine (e.g. no depreciation yet in the current FY, no income-tax ledger,
+  no negative forecast weeks).
+- For information: `test_sample_questions.py` pointed at that server (ids 1 / all / 1,2 / 3 / 2, today 2026-11-20)
+  → **780/780 asks answered**. (Not committed; adapting tests is P0-4.)
+
+**Tests (full command from WORKPLAN.md):** 11 files exit 0, 5 non-zero — identical to the P0-2 result per file
+(night, stock_sync, telegram need real books; sample_questions, ux need the running dashboard; sync needs CLI args).
+
+**Next:** P0-4 – make `MIS_TEST_DB` default to the fixture and adapt tests that hard-code real company ids
+(e.g. `test_sample_questions` uses ids 11 / 9; on the fixture: 1 = Acme, 2 = Alpha Plywood (new FY), 3 = Beta Infra
+(stale)).
+
+**Uncertain / notes:**
+- WORKPLAN says "about 24 months"; Acme and Beta Infra start 1 Apr 2024 (32 months) so that last FY and this FY are
+  both complete comparisons. Easy to shorten (`COMPANIES` in the script) if the owner prefers.
+- The fixture's `last_sync` timestamps are real wall-clock times (set by the sync engine), so they differ per build;
+  they are not part of the printed sums. Snapshot tests (P0-5) must drop them as volatile fields.
+- `test_sync.py` still needs a folder of captured responses; the fixture does not change that.
+
+## 2026-12-03 UTC – P0-2 Fix the mock Tally item lines (done)
+
+**What changed:** `app/_tests/mock_tally.py` only (test helper; no app code touched).
+- The mock now answers like Tally for the lean voucher report: `<J>` inventory lines (K, Q, U, M, Y) only when the
+  request explodes `MisInvPart`; `<E>` ledger lines only when it explodes `MisEntPart`; `<N>` only when the request
+  asks for `MvN` (the items-only refill request omits it). ids-only requests are unchanged.
+- Voucher dicts may carry `J=[(K,Q,U,M,Y)]`; `load_folder` keeps any captured `<J>` lines as tuples.
+
+**Tests (full command from WORKPLAN.md):** 11 files exit 0, 5 non-zero (baseline: 10 / 6).
+`test_item_sales.py` now OK (24 tests). All other files identical to baseline table A: night, stock_sync, telegram
+need real books; sample_questions, ux need the running dashboard; sync needs CLI arguments.
+
+**Next:** P0-3 – synthetic books (`tools/make_fixture_db.py`).
+
+**Uncertain / notes:** `test_sync.py` (needs a folder of captured Tally responses) could not be exercised here; the
+`load_folder` change only adds `J` and does not alter `E` handling. P0-3 should build `J` lines into synthetic vouchers.
+
+## 2026-12-02 15:40 UTC – P0-1 Baseline report (done)
+
+**What changed:** PROGRESS.md only (this report). No code or test changes; nothing fixed.
+Environment: cloud container, Python 3.11.18, Linux, clean checkout of `dev` (no `app/data/mis_warehouse.db`,
+`MIS_TEST_DB` unset). Full test command from WORKPLAN.md run twice in this state with identical results.
+
+### A. Clean checkout, dashboard NOT running (the reference baseline for later runs)
+
+| Test file | Exit | Result | Reason / needs |
+|---|---|---|---|
+| test_access.py | 0 | 26/26 passed | – |
+| test_ask_period.py | 0 | OK, 6 tests | – |
+| test_cash_bank.py | 0 | OK, 8 tests, 5 skipped | skips need real books |
+| test_cash_cc.py | 0 | OK, 6 tests, 2 skipped | skips need the dashboard running with books |
+| test_item_sales.py | 1 | 24 tests, **1 failure** | `test_backfill_then_refill_items`: mock Tally returns no `<J>` item lines (P0-2) |
+| test_mgmt.py | 0 | OK, 12 tests, 7 skipped | skips need real books |
+| test_month_year.py | 0 | OK, 16 tests, 7 skipped | skips need real books |
+| test_night.py | 1 | error at import | needs real books: copies `data/mis_warehouse.db` (FileNotFoundError) |
+| test_ratio_panels.py | 0 | OK, 3 tests, 3 skipped | skips need the dashboard running with books |
+| test_ratios.py | 0 | OK, 13 tests, 11 skipped | skips need real books |
+| test_sample_questions.py | 1 | **1 error** | needs dashboard on 127.0.0.1:8766 (connection refused) |
+| test_stock_sync.py | 1 | error at import | needs real books (`MIS_TEST_DB` or `data/mis_warehouse.db`) |
+| test_sync.py | 1 | error at import | needs two arguments: export folder and DB path (`IndexError` on `sys.argv`) |
+| test_telegram.py | 1 | error at import | needs real books (FileNotFoundError on `data/mis_warehouse.db`) |
+| test_ux.py | 1 | error at import | needs dashboard on 127.0.0.1:8766 (connection refused while building `COS`) |
+| test_v2_consistency.py | 0 | OK, 3 classes skipped | skips itself when dashboard not running |
+
+Totals: 10 files exit 0, 6 exit non-zero. Of the 6: 1 real failure (item_sales, P0-2), 3 need real books
+(night, stock_sync, telegram), 2 need the running dashboard (sample_questions, ux), 1 needs CLI arguments (sync).
+
+### B. For information: dashboard running (`python3 mis.py --no-browser --no-sync`) with NO books
+
+Starting the server creates an **empty** `data/mis_warehouse.db` (plus `access.db`, `whatsapp_private.json`).
+Tests that skip when the DB file is missing then run against empty books and fail, so this state is worse than A:
+- test_cash_bank: 2 failures ('cash' not found – empty books); test_cash_cc: 1 error (KeyError 'positions')
+- test_month_year: several failures (all figures ₹0, comparisons missing)
+- test_ratio_panels: 1 failure; test_ratios: 1 failure + 3 errors (this matches the setup-time baseline note,
+  which was evidently taken with a DB file present)
+- test_sample_questions: 1 failure (catalogue questions give no answer on empty books)
+- test_ux: 1 failure + 4 errors (KeyError 'lines'/'alerts'/'buckets'); test_v2_consistency: 3 errors
+  (KeyError 'kpi'/'positions'; `Screen.test_today_screen` also needs the Python `playwright` package, not installed)
+- test_night: IndexError (no companies); test_stock_sync: KeyError 'kpi'; test_telegram: KeyError 11
+- unchanged: access, ask_period, mgmt pass; item_sales 1 failure; sync needs arguments.
+I deleted the generated files after the run (they are git-ignored; nothing was committed).
+
+**Tests:** as table A (10 exit 0 / 6 non-zero). Baseline for future runs = table A.
+
+**Next:** P0-2 – make `_tests/mock_tally.py` return `<J>` inventory lines when `MisInvPart` is in the request.
+
+**Uncertain / notes:**
+- The setup-time baseline below says `test_ratios` has 1 failure + 3 errors and `test_ux` / `test_sample_questions`
+  are OK; in a clean checkout `test_ratios` is OK (11 skipped) and those two can't connect. The difference is
+  whether a DB file and a running dashboard were present (state B shows the ratios failures). Table A is what an
+  unattended run can reproduce, so later runs should compare against it until P0-3/P0-4 provide synthetic books.
+- Tests that hit `127.0.0.1:8766` need the server started by hand; P0-4/P0-5 should make that automatic.
 
 ## Baseline before any work (2 Dec 2026, recorded during repo setup)
 

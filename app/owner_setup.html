@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:">
 <meta name="referrer" content="no-referrer">
-<title>Owner settings · MIS Tool</title>
+<title>Owner settings · MIS Tool by AiFyn</title>
 <style>
 :root{--bg:#F6F5F1;--ink:#121417;--ink2:#3F444D;--mut:#626872;--line:#E5E2DA;--acc:#0E7C5A;--accs:#E3F1EB;--red:#B83A27;--reds:#FBEAE6;--amb:#8A5A00;--ambs:#FBF1DC}
 *{box-sizing:border-box}html,body{margin:0}
@@ -53,6 +53,8 @@ ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
 
 <div class="card" id="c-log"><h2>Activity log</h2>
 <div class="row"><label for="ret">Keep on this computer for</label><input type="number" id="ret" min="90" step="30" style="min-width:90px;width:100px"> days <button class="btn pri" id="rsave">Save</button></div>
+<div class="row"><label for="onames">Owner's name(s) on the People tab</label><input id="onames" placeholder="e.g. Owner Person" style="min-width:220px"> <button class="btn" id="onsave">Save</button></div>
+<div class="small muted">People with these names (comma-separated) always show as “Owner” in the log and the Sheet, never by name. A person whose note is “Master Code” also shows as “Owner”.</div>
 <label class="row small" style="gap:8px"><input type="checkbox" id="names"> Hide people's names in the log (show only their note, e.g. “CFO”). Off by default: the log shows each person as on the People tab, e.g. “Asha Rao · CFO”. The owner always shows as “Owner”.</label>
 <div class="msg" id="rmsg"></div></div>
 
@@ -81,6 +83,7 @@ function draw(){const L=S.licence;
   $("#ocur").style.display=(S.owner_ids||[]).length?"":"none";
   $("#bdef").value=(S.brief||{}).default||"morning";$("#bm").value=(S.brief||{}).morning||"09:00";$("#be").value=(S.brief||{}).evening||"19:00";
   $("#ret").value=S.retention_days;$("#names").checked=!!S.hide_names;
+  if(document.activeElement!==$("#onames"))$("#onames").value=(S.owner_names||[]).join(", ");
   const b=S.sheet;const st=!b.url_set?["Not set up","a"]:!b.enabled?["Off","a"]:b.last_error&&b.state!=="up to date"?["Retrying","r"]:["On","g"];
   $("#sst").innerHTML=`<span>Backup</span><b><span class="pill ${st[1]}">${st[0]}</span> ${b.enabled&&b.state?esc(b.state):""}</b>`+
     `<span>Web app</span><b>${b.url_set?"saved":"–"}</b><span>Secret</span><b>${b.secret_set?"saved (hidden)":"–"}</b>`+
@@ -90,6 +93,7 @@ function draw(){const L=S.licence;
 $("#osave").onclick=async()=>{const r=await post("owner",{ids:$("#oid").value,current:$("#ocur").value});say("#omsg",r.message||r.error,r.ok);$("#ocur").value="";if(r.settings){S=r.settings;draw()}};
 $("#bsave").onclick=async()=>{const r=await post("brief",{default:$("#bdef").value,morning:$("#bm").value.trim(),evening:$("#be").value.trim()});say("#bmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
 $("#rsave").onclick=async()=>{const r=await post("retention",{days:+$("#ret").value});say("#rmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
+$("#onsave").onclick=async()=>{const r=await post("owner-names",{names:$("#onames").value});say("#rmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
 $("#names").onchange=async()=>{const r=await post("names",{on:$("#names").checked});say("#rmsg",r.ok?"Saved.":r.error,r.ok)};
 $("#ssave").onclick=async()=>{const r=await post("sheet",{url:$("#surl").value.trim(),secret:$("#ssec").value.trim(),enabled:$("#sen").checked});
   say("#smsg",r.message||r.error,r.ok);if(r.ok){$("#surl").value="";$("#ssec").value=""}if(r.settings){S=r.settings;draw()}};

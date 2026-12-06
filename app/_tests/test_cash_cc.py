@@ -4,7 +4,8 @@ import os, sys, json, tempfile, unittest, urllib.request, urllib.parse
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, ".."))
 import warehouse as W
 import analytics as A
-URL = "http://127.0.0.1:8766"
+import books
+URL = books.url()                  # running dashboard, else a throw-away one on the test books (_tests/books.py)
 
 
 def get(path, raw=False, **q):

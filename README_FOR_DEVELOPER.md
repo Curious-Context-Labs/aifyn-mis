@@ -78,7 +78,7 @@ Sync state: `month_state`, `chk_month`, `sync_log`, `kv`, `vtypes`.
 
 ## 3. How to install and run
 
-1. Install **Python 3.10 or later** (python.org, tick "Add to PATH"). The owner's PC runs 3.14.6. The core app uses only the standard library.
+1. Install **Python 3.10 or later** (python.org, tick "Add to PATH"). The owner's PC runs 3.14.6. The core app uses only the standard library. The web server is FastAPI + uvicorn when installed (`py -m pip install fastapi==0.163.2 uvicorn==0.54.0 pydantic==2.14.3`, the pins in requirements.txt); without them `mis.py` uses the built-in server, and `py mis.py --legacy-server` forces it.
 2. Unzip this folder to a working directory. Keep the `OPEN MIS.bat` files at the top level, next to `app\`.
 3. Optional, for Telegram voice notes and charts (needs internet, one time, about 0.6 GB):
    - Double-click `INSTALL TELEGRAM VOICE.bat`
@@ -96,6 +96,8 @@ Sync state: `month_state`, `chk_month`, `sync_log`, `kv`, `vtypes`.
 6. Telegram (optional): create a bot with @BotFather, then paste the token at http://127.0.0.1:8766/telegram-setup or run `SET TELEGRAM TOKEN.bat`. People log in with the same access codes as on the Access page. Group chats never get figures.
 7. Google Sheet activity-log backup (optional): follow `app\SHEET_BACKUP_GUIDE.md`. Use the owner's Sheet URL and shared secret (not in this package). The script in `app\sheet_backup_script.gs` still has the placeholder `CHANGE-ME-to-your-own-long-secret`.
 8. WhatsApp is not live. When the owner is ready, fill `app\data\whatsapp_private.json` from the example file (token, phone_number_id, app_secret, verify_token) via the Access page. Do not ask the owner to log into Meta or Facebook from anyone else's browser.
+
+**Demo without Tally:** `python tools/demo.py` (or `DEMO.bat`) runs the tool on synthetic books at http://127.0.0.1:8790/v2. Walk-through: `docs/DEMO.md`.
 
 ### Useful tests (from `app\`)
 
