@@ -31,8 +31,14 @@ The existing HTML/JS screens stay as built.
 | Update server | version check; returns signed packages (rollback supported) | version only |
 | Control centre | heartbeat: version, sync health, error counts | yes, no business data |
 | AI query service | masked question (`PARTY_1`, `AMOUNT_1`) + descriptions of business views; returns a parameterised `SELECT` | masked text (to improve rules) |
-| Messaging relay | Telegram + WhatsApp messages, one AiFyn bot, after client consent; queues while the PC is offline | no, pass-through |
-| Transcription | voice notes (faster-whisper on the server) | no |
+| Messaging relay | Telegram + WhatsApp messages, one AiFyn bot, after client consent; queues while the PC is offline | no, pass-through (deleted on delivery, 24 h max) |
+| Transcription | voice notes: **on the PC** (offline faster-whisper), passed through the relay as bytes | no |
+| Licence | licence key + machine fingerprint hash; returns a signed licence file | licence record, install id |
+
+**Hosting (owner decision, 6 Dec 2026):** Vercel to begin with: one FastAPI app in `cloud/`, region `bom1`
+(Mumbai), Upstash Redis for queues, counts and records, and Vercel Blob for update packages. The code stays plain
+FastAPI, so it can move to AWS Mumbai later without a rewrite. Server-side transcription was dropped for now:
+faster-whisper can't run on Vercel functions, and keeping audio on the PC suits the local-data promise.
 
 ## Q&A path
 

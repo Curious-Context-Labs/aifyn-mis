@@ -21,6 +21,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P1-5 Book source and capabilities | done (6 Dec 2026) |
 | P1-6 Connector contract | done (6 Dec 2026) |
 | P1-7 Owner name to settings | done (6 Dec 2026) |
+| PR #1 (Phase 0–1) | merged to `main` 6 Dec 2026 (86ee621) |
+| P2-0 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -31,6 +33,16 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-06 UTC – plan for Phase 2–5 written (interactive session)
+
+- PR #1 merged to `main` (owner asked; CI green on both jobs). New work continues on `dev`; runs open a new PR.
+- Owner answered the open questions; decisions are recorded at the end of WORKPLAN.md and in docs/PENDING.md.
+- WORKPLAN.md now has P2-0 … P5-2. CLAUDE.md's unattended-run rules changed: keep going task after task in each
+  run, push after every task, and never stop for a missing account or key (use a placeholder and add it to
+  `docs/NEEDED_FROM_OWNER.md`).
+- No code changed; tests not re-run (docs only).
+- Next: P2-0.
 
 ## 2026-12-06 UTC – review fixes, AiFyn page titles, demo kit (interactive session)
 

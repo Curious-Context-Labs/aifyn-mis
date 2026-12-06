@@ -28,15 +28,25 @@ same behaviour, proper structure. Product and branding: **AiFyn** ("MIS Tool by 
 ## Unattended runs (scheduled cloud sessions)
 
 - Work only on branch **`dev`**. Never push to `main`, never merge, never force-push, never rewrite history.
-- Take the **first task in WORKPLAN.md that PROGRESS.md does not mark done**. Do one task (or a clearly
-  marked part of one) per run, then stop.
-- Before committing: run the full test command in WORKPLAN.md. Commit only when it is at least as green as the
-  baseline in PROGRESS.md. Small commits, clear messages, ending with the Co-Authored-By line.
-- At the end of every run, update **PROGRESS.md**: task id, what changed, test results (counts), what's next, and
-  anything uncertain. Push `dev` and make sure one PR `dev → main` exists (open it if missing; update its body
-  with a short summary). Do not merge it.
-- If a task needs a decision, an account, a secret, a paid service or anything outside this repo, or you are
-  unsure what the owner would want: **stop, write it under "Blocked / questions" in PROGRESS.md**, push, and end.
+- Start with `git pull` on `dev`. Take the **first task in WORKPLAN.md that PROGRESS.md does not mark done**
+  (or finish one marked "partial"). **Keep going, task after task, for the whole run.** Don't stop after one
+  task. The owner wants the plan finished as fast as possible.
+- **After each task** (or a clearly marked part of a big one): run the full test command in WORKPLAN.md. Commit
+  only when it is at least as green as the last PROGRESS.md entry. Update PROGRESS.md (task id, what changed,
+  test counts, anything uncertain) and push `dev` straight away, so no work is lost if the run ends suddenly. If
+  the push is rejected, `git pull --rebase`, re-run the tests and push again. Small commits, clear messages,
+  ending with the Co-Authored-By line.
+- Make sure one PR `dev → main` exists (open it if missing; keep its body a short summary of what's in it). Never
+  merge it.
+- **Missing account, token, key, certificate or paid service: never stop.** Code against an environment variable
+  or settings key, use a fake in tests, add a row to `docs/NEEDED_FROM_OWNER.md` (what, why, which env var or
+  file, how to get it), and carry on. Never create accounts, deploy, or call real external services.
+- **A decision only the owner can make:** if one choice is clearly safe and reversible, take it, write it under
+  "Decisions taken in the owner's absence" in `docs/PENDING.md`, and carry on. Otherwise write the question under
+  "Blocked / questions" in PROGRESS.md, skip that task (or that part), and **move on to the next task that doesn't
+  depend on it**.
+- When you are running out of context or usage, stop starting new work. Push what is green, and write a handoff in
+  PROGRESS.md: exactly where you stopped, what is half-done, and the next step. The next run starts from it.
 - Don't install system software or change CI secrets. Python packages listed in WORKPLAN.md are allowed.
 
 ## Running locally

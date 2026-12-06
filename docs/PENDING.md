@@ -5,26 +5,32 @@ it waits on, and what "done" looks like. Update it when an item moves.
 
 ## Before showing the demo
 
+(Pilot terms and price: left out for now, owner's call on 6 Dec.)
+
 | Item | Notes |
 |---|---|
 | Fill in the deck placeholders | Cover: prospect name and date. Last slide: pilot terms and price, contact name, phone or email. Deck: https://claude.ai/artifact/5h9aJTR9ofFoBpLi7nc5RF (private to the team). |
 | Look through the deck once | Its layout was not previewed in a browser. |
 
+## Owner decisions (6 Dec 2026)
+
+Recorded in full at the end of `WORKPLAN.md`. Phase 2 to 5 tasks are written there and scheduled for unattended
+runs on 7 and 8 Dec. In short: go in order and finish everything; Telegram first, WhatsApp ready; consent by tick box
+on first setup; keep masked AI questions and cache repeats; Vercel hosting; Marg and pilot terms left out.
+
 ## Decisions taken in the owner's absence (reversible)
 
 | Decision | Why | How to reverse |
 |---|---|---|
-| Q3: the built-in standard-library server stays as an automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-server` forces it) until the Phase 2 installer bundles FastAPI | No client PC has FastAPI yet; removing it would stop `OPEN MIS.bat` working | Remove the fallback in `mis.py` and `web_handler.Handler`, and require the `server` extra |
-| Scheduled cloud runs (routine "AiFyn MIS - productionize (Phase 0-1)") paused on 6 Dec | Nothing left for them up to P1-7; avoids clashing pushes | Re-enable on the routine page only after new tasks are added to `WORKPLAN.md` |
+| Q3: built-in server kept as fallback **until P2-9**, then removed (owner agreed to removal once the new server has everything) | No client PC has FastAPI until the installer bundles it | – |
+| Update channels `stable` + `pilot`; install at night; keep one previous version; automatic rollback on failed self-test (P2-7) | Safe default for the first installs | Change in P2-7 settings |
+| Voice transcription stays on the PC, not on AiFyn's server (P3-3) | faster-whisper can't run on Vercel functions; keeps audio local | Add a small VM for transcription later |
+| AI model default `claude-sonnet-5-5`, changeable via env `AIFYN_AI_MODEL` (P4-4) | Accuracy matters more than cost for SQL; the cache cuts repeat cost | Set the env var |
 
-## Phases that need accounts, money or decisions
+## Accounts, keys and certificates
 
-| Phase | Needs from the owner | Done when |
-|---|---|---|
-| 2 – Installer, signed updates, licence, heartbeat, transparency page | Windows code-signing certificate; a small server (likely AWS Mumbai) for updates, licence and heartbeat; decision on update channel and rollback policy | One-click Windows install that bundles Python + FastAPI; updates are signed and can roll back; heartbeat carries no business data; then remove the Q3 fallback |
-| 3 – Messaging relay and server transcription | Telegram bot token for the single AiFyn bot; WhatsApp Business approval (Meta Cloud API or a BSP – decision needed); a server for the relay and faster-whisper | Telegram and WhatsApp messages pass through the relay without being stored; voice notes transcribed on the server and not kept; client consent recorded |
-| 4 – AI fallback for open questions | Anthropic API key; agreement on what masked text may be kept | Masked question + view descriptions go out, a parameterised `SELECT` comes back, the PC validates and runs it; answers labelled "worked out by AI"; the AI never sees figures |
-| Later | – | Encrypted remote dashboard (relay only), Marg and other connectors, office-network (LAN) access |
+See [`NEEDED_FROM_OWNER.md`](NEEDED_FROM_OWNER.md). None of them blocks the code; they're needed for the real
+end-to-end test and go-live.
 
 ## Known gaps (fine for now)
 
@@ -40,7 +46,7 @@ it waits on, and what "done" looks like. Update it when an item moves.
   only. Fix: check `Content-Length` before `request.body()`.
 - Under FastAPI a route that sends no reply gives a 500; the old server closed the connection.
 
-**Not wired yet:** the app still drives `SyncEngine` directly. The connector contract (`connectors/base.py`) and
+**Not wired yet (scheduled as P5-1):** the app still drives `SyncEngine` directly. The connector contract (`connectors/base.py`) and
 `TallyConnector` exist and pass the contract tests; switching the app's sync (`web_core.ENGINE`, `web_sync`) to go
 through a connector is a later task, needed before a second source (Marg) can be added.
 
@@ -48,18 +54,8 @@ through a connector is a later task, needed before a second source (Marg) can be
 Owner settings → "Owner's name(s)" (or use the "Master Code" note); until then they are shown by name in the activity
 log and the Sheet backup.
 
-## Offered, not started
-
-| Item | Notes |
-|---|---|
-| Per-client calculation settings | Toggles for how figures are worked out: GST treatment, overdue days, FIFO vs bill-wise ageing, expiry window, financial year, treatment of returns. New code must say "not available" rather than 0 where a source lacks a figure. |
-| Marg clarification questions | Drafted earlier (Marg Copilot repo, `docs/marg-api-questions.md`); never sent to Marg's team. |
-| Client consent for anything that sends data off the PC | Telegram, WhatsApp, Google Sheet backup: tell clients and record consent before switching them on. |
-
 ## Housekeeping
 
-- `requirements.txt` lists the optional `faster-whisper` and `matplotlib` uncommented, so `pip install -r
-  requirements.txt` pulls them in even though they are optional. Consider moving them to the `voice` / `charts` extras
-  only.
+- `requirements.txt` optional extras and the two FastAPI review findings above: scheduled as P2-0.
 - Locally, a stray empty `app/data/mis_warehouse.db` makes the tests treat it as real books and fail; delete it if
   that happens.
