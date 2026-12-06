@@ -14,7 +14,7 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-6 CI | done (5 Dec 2026) |
 | P1-1 Package and config | done (5 Dec 2026) |
 | P1-2 Split `mis.py` | done (6 Dec 2026) |
-| P1-3 FastAPI server | partial (6 Dec 2026): FastAPI server done and default; removing the old server waits on Q3 |
+| P1-3 FastAPI server | partial (6 Dec 2026): FastAPI server done and default, CI green on Ubuntu + Windows; removing the old server waits on Q3 |
 | P1-4 … P1-7 | not started |
 
 ## Blocked / questions
@@ -35,6 +35,21 @@ where someone has not run `pip install` by hand. Options:
 Please answer in WORKPLAN P1-3 (or the PR). The next run applies the answer, finishes P1-3 and goes on to P1-4.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-06 (3rd run) UTC – P1-3 FastAPI server (still partial; no change, waiting on owner for Q3)
+
+**Owner answer?** None. WORKPLAN.md is unchanged since 5 Dec (`7af53fd`); PR #1 has no reviews, no review comments
+and no issue comment newer than 4 Dec 07:38 UTC. So nothing was changed and P1-4 was not started (P1-3 is still the
+first task that isn't done).
+
+**What changed:** PROGRESS.md only (this entry and the Status row).
+
+**Tests:** not re-run locally (no code change since `fc7c8dd`; last local result 19/19 files exit 0, snapshots 87
+passed on FastAPI and on the old server). **CI on `b4c1089`** (runs 47619904834 push, 47619908386 PR): **success**,
+Ubuntu and Windows, Python 3.12, so the FastAPI server also passes on Windows.
+
+**Next:** the owner answers Q3 (recommended: (a) keep the old server as an automatic fallback until the Phase 2
+installer bundles FastAPI) in WORKPLAN P1-3 or on PR #1. The next run then finishes P1-3 and goes on to P1-4.
 
 ## 2026-12-06 (later run) UTC – P1-3 FastAPI server (partial; blocked on Q3)
 
