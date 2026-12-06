@@ -18,5 +18,6 @@
     "evening": "19:00"
   },
   "hide_names": false,
+  "owner_names": ["Owner Person"],
   "log_names": true
 }

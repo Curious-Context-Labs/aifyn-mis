@@ -25,6 +25,7 @@ DEFAULTS = {
     "retention_days": 90,
     "brief": {"default": "morning", "morning": "09:00", "evening": "19:00"},
     "hide_names": False,        # log shows each person as on the People tab ("Name · note"); the owner is always "Owner"
+    "owner_names": [],          # the owner's name(s) as typed on the People tab; such people show as "Owner"
 }
 PAUSED_MSG = ("This service is paused at the moment. Please contact your administrator. "
               "Your data is safe – nothing has been deleted.")
@@ -155,8 +156,20 @@ class Ops:
         except (TypeError, ValueError):
             return 90
 
-    OWNER_NAMES = ("owner person",)
     OWNER_NOTES = ("master code",)
+
+    def owner_names(self):
+        """The owner's name(s), lower case, from "owner_names" in data/owner_settings.json (default: none).
+        Read again only when the file changes, because the log asks once per row."""
+        try:
+            m = os.path.getmtime(self.path)
+        except OSError:
+            m = None
+        if getattr(self, "_owner_mtime", "unset") != m:
+            raw = self.load().get("owner_names") or []
+            self._owner_names = {re.sub(r"\s+", " ", str(x)).strip().lower() for x in raw if str(x).strip()}
+            self._owner_mtime = m
+        return self._owner_names
 
     def people_map(self):
         """{person id: (name, note)} exactly as on the Access page's People tab (current values)."""
@@ -168,15 +181,14 @@ class Ops:
         except Exception:
             return {}
 
-    @classmethod
-    def is_owner_person(cls, name, note):
+    def is_owner_person(self, name, note):
         n = re.sub(r"\s+", " ", (name or "")).strip().lower()
         t = re.sub(r"\s+", " ", (note or "")).strip().lower()
-        return n in cls.OWNER_NAMES or t in cls.OWNER_NOTES
+        return n in self.owner_names() or t in self.OWNER_NOTES
 
     def who(self, r, names=None, people=None):
         """Label for a log row on screens and in the Sheet: the person as listed on the People tab,
-        "Name · note" (e.g. "Asha Rao · CFO"). The owner (name Owner Person, or note "Master Code") is
+        "Name · note" (e.g. "Asha Rao · CFO"). The owner (a name in owner_names, or note "Master Code") is
         always shown as "Owner" - never by name. With "hide names" on, only the note is shown."""
         hide = self.load().get("hide_names") if names is None else (not names)
         ch, pid = r.get("channel") or "", r.get("person_id")

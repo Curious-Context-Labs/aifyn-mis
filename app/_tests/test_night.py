@@ -133,6 +133,8 @@ class Sheet:
 COPY = os.path.join(WORK, "app")
 shutil.copytree(APP, COPY, ignore=shutil.ignore_patterns("data", "models", "_backup*", "tally_exports", "__pycache__", "_tests", "*.log"))
 os.makedirs(os.path.join(COPY, "data"))
+# P1-7: the owner's name comes from the settings file (no longer hard-coded in ops.py)
+json.dump({"owner_names": ["Owner Person"]}, open(os.path.join(COPY, "data", "owner_settings.json"), "w", encoding="utf-8"))
 DB = os.path.join(COPY, "data", "mis_warehouse.db")
 shutil.copy2(SRC_DB, DB)
 if books.IS_FIXTURE:                # the company under test has no closing stock entered (as EPSILON on the PC)
@@ -758,6 +760,7 @@ try:
     st = jget("/api/owner/settings")
     check("item7:Sheet back -> queued rows sent", r.get("ok") and st["sheet"]["pending"] == 0, (r, st["sheet"].get("pending")))
     o = OPS.Ops(os.path.join(WORK, "opsunit"))
+    o.save({"owner_names": ["Owner Person"]})          # P1-7: owner name from the settings file
     pmu = {1: ("Asha Rao", "CFO"), 2: ("Owner  person", "MD"), 3: ("Anyone", "master code"), 4: ("Neha", "")}
     lab = [o.who({"channel": "telegram", "person_id": i}, people=pmu) for i in (1, 2, 3, 4)]
     check("t234:unit who(): 'Asha Rao · CFO', Owner, Owner, 'Neha'", lab == ["Asha Rao · CFO", "Owner", "Owner", "Neha"], lab)
