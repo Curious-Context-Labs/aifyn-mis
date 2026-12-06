@@ -20,7 +20,7 @@ class TestPackage(unittest.TestCase):
             meta = tomllib.load(f)
         self.assertEqual(meta["project"]["name"], "aifyn-mis")
         self.assertEqual(meta["project"]["dependencies"], [])          # core app: standard library only
-        self.assertEqual(meta["tool"]["setuptools"]["packages"], ["app"])
+        self.assertEqual(meta["tool"]["setuptools"]["packages"][0], "app")      # + its sub-packages (P1-6)
 
     def test_import_as_package(self):
         tmp = tempfile.mkdtemp()
