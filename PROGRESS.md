@@ -14,27 +14,66 @@ Newest entry at the top. Each unattended run adds one entry.
 | P0-6 CI | done (5 Dec 2026) |
 | P1-1 Package and config | done (5 Dec 2026) |
 | P1-2 Split `mis.py` | done (6 Dec 2026) |
-| P1-3 FastAPI server | partial (6 Dec 2026): FastAPI server done and default, CI green on Ubuntu + Windows; removing the old server waits on Q3 |
-| P1-4 … P1-7 | not started |
+| P1-3 FastAPI server | done (6 Dec 2026): FastAPI default; built-in server kept as automatic fallback (Q3 option (a)) |
+| P1-4 Migrations | done (6 Dec 2026) |
+| P1-5 Book source and capabilities | done (6 Dec 2026) |
+| P1-6 Connector contract | done (6 Dec 2026) |
+| P1-7 Owner name to settings | done (6 Dec 2026) |
 
 ## Blocked / questions
 
-**Q3 (P1-3, 6 Dec 2026): may the old standard-library server be removed now, given client PCs have no FastAPI yet?**
-WORKPLAN P1-3 says to remove the old server in the same task. But today the tool runs with `py mis.py` on a plain
-Python install (README: "the core app uses only the standard library"), and nothing installs fastapi / uvicorn on a
-client PC yet (the installer is Phase 2, out of scope). Removing it now means `OPEN MIS.bat` stops working on any PC
-where someone has not run `pip install` by hand. Options:
-- **(a) Keep the old server as an automatic fallback** (what the code does now): FastAPI when installed, otherwise
-  the old server with a one-line message; remove the fallback when the Phase 2 installer bundles FastAPI.
-  `--legacy-server` stays as a switch until then. **Recommended**: no client PC can break, and the parity test
-  proves both answer identically.
-- (b) Remove it now and have `OPEN MIS.bat` run `pip install` of the pinned packages on first start (needs internet
-  to PyPI from the client PC, an outbound call not listed in ARCHITECTURE.md).
-- (c) Remove it now; the owner installs the packages by hand on each PC until the installer exists.
+(none open)
 
-Please answer in WORKPLAN P1-3 (or the PR). The next run applies the answer, finishes P1-3 and goes on to P1-4.
+**Q3 (P1-3) – decided 6 Dec 2026 in the owner's absence, option (a)**: the built-in standard-library server stays as an
+automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-server` forces it) until the Phase 2
+installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-06 UTC – Phase 1 finished: P1-3 closed, P1-4 … P1-7 done (interactive session, not a scheduled run)
+
+The owner asked for the project to be finished in one go while away; the scheduled cloud runs were paused for this
+session so they would not push at the same time (re-enable on the routine page if wanted; nothing is left for them up
+to P1-7).
+
+- **P1-3** closed with Q3 option (a) (see Blocked / questions). No code change.
+- **P1-4** (`980a546`): `app/migrations/0001_initial.sql` = the 29 Nov schema text exactly (moved out of
+  `warehouse.SCHEMA`); `warehouse.migrate()` applies `NNNN_name.sql` files in order, once each, recorded in
+  `schema_version`; a failing migration rolls back. `Warehouse()` calls it on open. New `_tests/test_migrations.py`
+  (numbering, fresh DB, a DB built the 29 Nov way upgrades in place with data intact and ends with the same schema as
+  a fresh one, rollback). **Checked by hand:** a fixture built by the pre-change code (git worktree at commit `078bbf7`, the
+  commit before P1-4) opened by the new code, migrated, and passed all 87 snapshots. Fixture digest unchanged
+  (`26ff83afaa94cfc2`).
+- **P1-5** (`fbe213a`): migration `0002_book_source.sql` adds `source` ('tally'), `source_ref` (Tally company name),
+  `capabilities` ('accounts,documents,items'), `enabled` (1) to `companies`; new books get `source_ref` = name.
+  Snapshots unchanged.
+- **P1-6** (`963d2a1`): `connectors/base.py` (contract: discover, full, incremental, reconcile, status,
+  capabilities, with the rules written in its docstring); `connectors/tally/__init__.py` `TallyConnector` wraps the
+  sync engine; `tally_sync.py` moved with `git mv` to `connectors/tally/sync.py` and the old name is an alias of the
+  same module object (every `import tally_sync` keeps working, monkey-patching too). `_tests/connector_contract.py`
+  (reusable suite: identity, discover, full stamps source/capabilities, repeat is a no-op, new voucher arrives with
+  incremental, deleted voucher goes with reconcile, summaries == entries, no write request to the source) runs in
+  `_tests/test_connectors.py` against Tally (mock Tally, synthetic Alpha Plywood) and a fake dict-backed source that
+  writes the warehouse tables directly. Checked that the suite fails for a broken fake (reconcile does nothing) and
+  for an unknown capability. The app itself still drives `SyncEngine` directly (unchanged); switching the app to call
+  connectors is a later task.
+- **P1-7** (`5cdfef5`): `ops.Ops.is_owner_person` reads `owner_names` from `data/owner_settings.json` (default `[]`,
+  re-read when the file changes); `OWNER_NAMES` removed; "Master Code" rule unchanged. Example settings file shows the
+  key. `test_night` writes the setting for its app copy and its unit `Ops`; new `_tests/test_owner_settings.py`.
+  **Behaviour note:** on a PC whose settings file has no `owner_names`, a person named like the owner is now shown by
+  name until the owner adds their name there (or uses the "Master Code" note).
+- `pyproject.toml`: ships `app.connectors`, `app.connectors.tally` and `migrations/*.sql`; `test_package` now checks
+  `app` is the first package.
+
+**Tests (local, macOS, Python 3.14, venv with the pinned packages):** full command **22/22 files exit 0** (19 +
+`test_migrations`, `test_connectors`, `test_owner_settings`); snapshots **87 passed**. Fixture digest unchanged.
+Local pitfall seen once: a stray empty `app/data/mis_warehouse.db` makes `books.py` treat it as real books and many
+tests fail; delete it if that happens.
+
+**Phase 1 summary:** the app is a package with FastAPI serving the exact same routes, a migration-managed warehouse
+whose books know their source and capabilities, a connector contract proven on two different sources, and no client
+name left in code. Behaviour is unchanged (87 snapshots, server parity test). Next phases (installer and updates,
+relay and transcription, AI fallback) need the owner's decisions and accounts; see docs/ARCHITECTURE.md.
 
 ## 2026-12-06 (3rd run) UTC – P1-3 FastAPI server (still partial; no change, waiting on owner for Q3)
 
