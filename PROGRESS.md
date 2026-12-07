@@ -24,7 +24,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P1-6 Connector contract | done (6 Dec 2026) |
 | P1-7 Owner name to settings | done (6 Dec 2026) |
 | PR #1 (Phase 0–1) | merged to `main` 6 Dec 2026 (86ee621) |
-| P2-0 … P5-2 | not started; see WORKPLAN.md |
+| P2-0 Housekeeping | done (7 Dec 2026) |
+| P2-1 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -35,6 +36,24 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-0 Housekeeping (scheduled run)
+
+- (a) `requirements.txt`: faster-whisper and matplotlib are now comments with the install commands (`pip install
+  ".[voice]"` / `".[charts]"`); pyproject extras unchanged.
+- (b) FastAPI (`web_app._read_body`): the body is read only when `Content-Length` is between 1 and the route's limit
+  (`web_handler.body_limit`: voice 15 MB, access 1 MB, owner/telegram/companies-remove/stock 64 KB, others 0), and
+  reading stops at `Content-Length`. No `Content-Length` (e.g. chunked) → nothing is read; the routes then see no
+  body, exactly as on the built-in server. Same status/body as the built-in server.
+- (c) A route that raises or sends nothing: the built-in server closes the connection without a reply; uvicorn
+  cannot do that (it would send 500), so FastAPI now answers **204 No Content** (with the usual no-store/nosniff
+  headers) and prints the traceback. (A non-numeric `Content-Length` is refused by uvicorn itself with 400.)
+- New tests in `test_server_parity.py`: oversized `Content-Length` with a short body answered at once on both
+  servers (and same body); unfinished chunked body answered at once; raising / silent route → 204. Checked they fail
+  on the old `web_app.py` (6 errors, 1 failure).
+
+**Tests (cloud, Linux, Python 3.13, pinned fastapi/uvicorn/pydantic/pytest):** full command 22/22 files exit 0;
+snapshots 87 passed (baseline at start of run: the same).
 
 ## 2026-12-06 UTC – plan for Phase 2–5 written (interactive session)
 

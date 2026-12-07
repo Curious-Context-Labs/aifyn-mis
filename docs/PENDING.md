@@ -41,10 +41,8 @@ end-to-end test and go-live.
 - `today's sale and collection` – gives collections only; ask `Sales today` and `Collection today` separately.
 - Stock questions (`stock of Plywood 18mm`) – not supported: the books give billed item lines, not stock positions.
 
-**Minor review findings left as they are** (PR #1 review, 6 Dec):
-- Under FastAPI a whole POST body is read into memory before the routes' size limits (64 KB / 1 MB) apply. Localhost
-  only. Fix: check `Content-Length` before `request.body()`.
-- Under FastAPI a route that sends no reply gives a 500; the old server closed the connection.
+**Review findings of PR #1** (POST body size, route with no reply under FastAPI): fixed in P2-0 (7 Dec). Under
+FastAPI a route that fails without replying now answers 204 (the old server closed the connection).
 
 **Not wired yet (scheduled as P5-1):** the app still drives `SyncEngine` directly. The connector contract (`connectors/base.py`) and
 `TallyConnector` exist and pass the contract tests; switching the app's sync (`web_core.ENGINE`, `web_sync`) to go
@@ -56,6 +54,6 @@ log and the Sheet backup.
 
 ## Housekeeping
 
-- `requirements.txt` optional extras and the two FastAPI review findings above: scheduled as P2-0.
+- `requirements.txt` optional extras and the two FastAPI review findings: done in P2-0.
 - Locally, a stray empty `app/data/mis_warehouse.db` makes the tests treat it as real books and fail; delete it if
   that happens.

@@ -29,6 +29,20 @@ def response_headers(ctype, length):
             ("X-Content-Type-Options", "nosniff")]
 
 
+def body_limit(path):
+    """The largest POST body (bytes) the route for this path ever reads; a bigger or missing Content-Length
+    makes the route skip the body. Lets the FastAPI server refuse to read more than that (WORKPLAN P2-0)."""
+    p = urlparse(path).path
+    if p == "/api/voice":
+        return 15 * 1024 * 1024
+    if p.startswith("/api/access/"):
+        return 1024 * 1024 - 1
+    if p.startswith(("/api/telegram/", "/api/owner/")) or p in ("/api/companies/remove", "/api/mgmt/stock",
+                                                               "/api/mgmt/stock/fetch", "/api/mgmt/stock/fetch/stop"):
+        return 64 * 1024 - 1
+    return 0
+
+
 class Routes:
     """Every route of the MIS, independent of the HTTP server (WORKPLAN P1-3).
     One object per request: path = the raw request target ("/api/x?a=1"), headers = any case-insensitive
