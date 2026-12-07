@@ -59,7 +59,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P4-3 Query guard | done (7 Dec 2026) |
 | P4-4 AI query service (cloud) | done (7 Dec 2026); no Anthropic key yet (fake client in tests) |
 | P4-5 Wire AI into Q&A | done (7 Dec 2026); off unless ticked + licence + cloud |
-| P4-6 … P5-2 | not started; see WORKPLAN.md |
+| P4-6 Most-asked report | done (7 Dec 2026) |
+| P5-1, P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -72,6 +73,20 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P4-6 Most-asked report (scheduled run)
+
+- Cloud: `GET /api/admin/ai/questions?n=` (admin token; added in P4-4) ranks the masked questions by count, then
+  most recent, then text, with cached SQL, params, explanation; new `/admin/ai` page (holds no data; asks for the
+  admin token like `/admin`).
+- New `tools/promote_questions.py --top N (--url <cloud> with env AIFYN_ADMIN_TOKEN | --json <saved response>)`:
+  prints a Markdown checklist per question (count, masked text, what the rule should work out, cached SQL) and a
+  sample-question test stub with placeholder names from the synthetic books filled in. Questions the AI couldn't
+  answer stay in the list (rules wanted). `main(store=...)` reads a cloud store directly (tests).
+- New `cloud/tests/test_promote.py`: ranking, admin endpoint + page, the tool on a fake store (top-N cut, stub
+  compiles, filled sample question, --json input).
+
+**Tests:** full command 34/34 files exit 0; snapshots 87 passed; cloud 43 passed.
 
 ## 2026-12-07 UTC – P4-5 AI help wired into Q&A (scheduled run)
 

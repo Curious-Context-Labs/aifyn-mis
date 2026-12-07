@@ -19,6 +19,7 @@ import time
 from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import require_admin
@@ -149,6 +150,11 @@ def router(store, require_install, client_factory=anthropic_client, clock=time.t
     def top_questions(n: int = 50, _=Depends(require_admin)):
         return {"ok": True, "questions": top(store, n)}
 
+    @r.get("/admin/ai", response_class=HTMLResponse)
+    def admin_page():
+        # holds no data; asks for the admin token and calls the token-protected JSON endpoint
+        return ADMIN_HTML
+
     return r
 
 
@@ -164,3 +170,29 @@ def top(store, n=50) -> List[dict]:
                          "last": int(rec.get("last") or 0)})
     rows.sort(key=lambda x: (-x["count"], -x["last"], x["masked"]))
     return rows[:max(1, min(int(n), 500))]
+
+
+ADMIN_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>AiFyn most-asked</title>
+<meta name="referrer" content="no-referrer">
+<style>body{font:14px system-ui,sans-serif;margin:24px;color:#121417;background:#f6f5f1}
+table{border-collapse:collapse;width:100%;background:#fff}th,td{padding:6px 8px;border-bottom:1px solid #e5e2da;
+text-align:left;vertical-align:top}th{color:#626872}code{font-size:12px;white-space:pre-wrap;word-break:break-word}
+input{padding:6px 10px;min-width:280px}.bad{color:#b83a27}</style></head>
+<body><h1>Most-asked AI questions</h1>
+<p>Masked questions (no names or figures) with how often they were asked and the cached SQL. Turn the top ones into
+rules with <code>python tools/promote_questions.py</code>.</p>
+<p><input type="password" id="tok" placeholder="Admin token"> <button id="go">Show</button> <span id="msg"></span></p>
+<table id="t"></table>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+try{$("#tok").value=sessionStorage.getItem("aifyn_admin")||""}catch(e){}
+async function load(){const t=$("#tok").value.trim();try{sessionStorage.setItem("aifyn_admin",t)}catch(e){}
+  const r=await fetch("/api/admin/ai/questions?n=200",{headers:{Authorization:"Bearer "+t}});
+  if(!r.ok){$("#msg").textContent="Refused ("+r.status+")";$("#msg").className="bad";return}
+  $("#msg").textContent="";const d=await r.json();
+  $("#t").innerHTML="<tr><th>#</th><th>Asked</th><th>Masked question</th><th>SQL</th><th>Explanation</th></tr>"+
+   d.questions.map((q,i)=>`<tr><td>${i+1}</td><td>${esc(q.count)}</td><td>${esc(q.masked)}</td>`+
+   `<td><code>${esc(q.sql||"(AI could not answer)")}</code></td><td>${esc(q.explanation)}</td></tr>`).join("")}
+$("#go").onclick=load;if($("#tok").value)load();
+</script></body></html>"""
