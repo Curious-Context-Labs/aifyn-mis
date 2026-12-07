@@ -15,6 +15,16 @@ import ux as UXmod
 import warehouse as W
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# P2-7: data outside the version folder for installer-managed installs; default = app/data as before
+DATA = os.environ.get("AIFYN_DATA_DIR") or os.path.join(HERE, "data")
+
+
+def data_path(p):
+    """A config path: absolute stays; "data/..." goes under DATA; anything else is relative to the app folder."""
+    if os.path.isabs(p):
+        return p
+    q = p.replace("\\", "/")
+    return os.path.join(DATA, q[5:]) if q.startswith("data/") else os.path.join(HERE, p)
 
 
 DEFAULTS = {
@@ -38,7 +48,7 @@ def load_config():
 
 
 CFG = load_config()
-WH = W.Warehouse(os.path.join(HERE, CFG["db_path"]))
+WH = W.Warehouse(data_path(CFG["db_path"]))
 
 
 def _ledger_fix_once():
@@ -58,7 +68,7 @@ def _ledger_fix_once():
 
 _ledger_fix_once()
 AN = A.Analytics(WH)
-CALC = CS.CalcSettings(os.path.join(HERE, "data", "calc_settings.json"))   # P2-1
+CALC = CS.CalcSettings(os.path.join(DATA, "calc_settings.json"))   # P2-1
 AN.calc = CALC
 MGM = MG.Mgmt(AN)
 RAT = RA.Ratios(MGM)

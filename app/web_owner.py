@@ -7,7 +7,7 @@ import re
 import consent
 from web_core import CALC, CFG, ENGINE, HERE, WH
 from web_people import ACCESS, WA_SET
-from web_telegram import OWNER, TG
+from web_telegram import OWNER, TG, UPDATER
 
 
 def owner_public():
@@ -18,6 +18,7 @@ def owner_public():
             "calc": CALC.public(WH.companies()),
             "calc_companies": [{"id": c["id"], "name": c["name"]} for c in WH.companies()],
             "consent": consent.default().public(), "tally_port": CFG.get("tally_default_port"),
+            "updates": UPDATER.public(),
             "telegram": {"username": TG.st.get("username", ""), "running": TG.status().get("running")}}
 
 
@@ -78,6 +79,21 @@ def owner_post(path, d):
     if path == "licence-activate":      # P2-5: AiFyn licence key -> signed licence file
         from web_telegram import MIS_BUILD
         OWNER.issued.activate(d.get("key"), MIS_BUILD)
+        return {"ok": True, "settings": owner_public()}
+    if path == "update":                # P2-7: channel, pin a version, roll back, check now
+        a = d.get("action")
+        if not UPDATER.enabled():
+            raise ValueError("Updates are installed by the AiFyn installer; this copy was not installed with it.")
+        if a == "channel":
+            UPDATER.set_channel(d.get("channel"))
+        elif a == "pin":
+            UPDATER.pin(str(d.get("version") or "") or None)
+        elif a == "rollback":
+            UPDATER.rollback()
+        elif a == "check":
+            UPDATER.check_and_stage()
+        else:
+            raise ValueError("unknown action")
         return {"ok": True, "settings": owner_public()}
     if path == "names":
         OWNER.update(lambda s: s.__setitem__("hide_names", bool(d.get("on"))))

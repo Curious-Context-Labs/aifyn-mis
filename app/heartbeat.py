@@ -40,7 +40,8 @@ def _clean_time(s):
     return s if s and all(ch.isdigit() or ch in "-:T " for ch in s) else None
 
 
-def build(install_id, app_version, companies, sync_status=None, channel="stable", now=None, started=None):
+def build(install_id, app_version, companies, sync_status=None, channel="stable", now=None, started=None,
+          extra_errors=None):
     """The heartbeat body. companies = warehouse rows (only last_sync, enabled and source are read)."""
     now = now or dt.datetime.now()
     books = [{"n": i + 1, "source": str(c.get("source") or "tally") if str(c.get("source") or "tally").isalpha() else "other",
@@ -53,6 +54,9 @@ def build(install_id, app_version, companies, sync_status=None, channel="stable"
             errors[k] = errors.get(k, 0) + 1
     if sync_status and sync_status.get("phase") == "error":
         errors["sync"] = 1
+    for k, v in (extra_errors or {}).items():          # e.g. update_failed (P2-7); kinds are fixed words
+        if k.replace("_", "").isalnum() and isinstance(v, int):
+            errors[k] = v
     body = {"install_id": install_id, "app_version": app_version,
             "os": f"{platform.system()} {platform.release()}"[:60],
             "uptime_s": int(time.time() - (started or STARTED)), "books_count": len(companies), "books": books,

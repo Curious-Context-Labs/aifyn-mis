@@ -78,7 +78,8 @@ class CalcSettings:
         """The stored settings (re-read when the file changes); bad or unknown values are ignored."""
         with self._lock:
             try:
-                mt = os.path.getmtime(self.path)
+                st = os.stat(self.path)
+                mt = (st.st_mtime_ns, st.st_size)      # size too: Windows file times are coarse
             except OSError:
                 mt = None
             if mt != self._mt:

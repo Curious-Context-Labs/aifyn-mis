@@ -31,6 +31,9 @@ DESTINATIONS = {
                         "consent": "heartbeat",
                         "sends": "Every 6 hours: app version, OS, uptime, number of books, when each last synced, "
                                  "error counts. No names, amounts or phone numbers."},
+    "aifyn_updates": {"name": "AiFyn updates", "host": "AiFyn cloud + the package's HTTPS address (Vercel Blob)",
+                      "consent": "updates",
+                      "sends": "The app's version number and update channel; downloads the new version."},
     "ollama": {"name": "Local AI (Ollama, if switched on in config.json)", "host": "127.0.0.1:11434 (this PC)",
                "consent": None,
                "sends": "The question, to a model running on this PC. Off by default."},

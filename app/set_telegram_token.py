@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import telegram_bot as TGB
 
-store = TGB.TokenStore(os.path.join(HERE, "data", "telegram_token.txt"))
+store = TGB.TokenStore(os.path.join(os.environ.get("AIFYN_DATA_DIR") or os.path.join(HERE, "data"), "telegram_token.txt"))
 print("MIS Tool - Telegram bot token")
 print("Paste the token from @BotFather and press Enter (nothing shows while you paste - that is normal).")
 print("Leave it empty and press Enter to cancel. Type REMOVE to delete the saved token.\n")

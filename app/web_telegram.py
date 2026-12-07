@@ -8,7 +8,7 @@ import ops as OPS
 import qa3
 import telegram_bot as TGB
 import v2api as V2API
-from web_core import AN, CFG, ENGINE, HERE, WH, ask_default_period, tag_companies, today
+from web_core import AN, CFG, DATA, ENGINE, HERE, WH, ask_default_period, tag_companies, today
 from web_voice import voice_model_ready, voice_transcribe_tg
 from web_people import ACCESS
 
@@ -40,19 +40,28 @@ def tg_samples(ids):
     return V2API.sample_questions(qa3, AN, [int(i) for i in ids], today())
 
 
-TG_TOKENS = TGB.TokenStore(os.path.join(HERE, "data", "telegram_token.txt"))
+TG_TOKENS = TGB.TokenStore(os.path.join(DATA, "telegram_token.txt"))
 MIS_BUILD = "3-1122-night"
 # owner tools: licence switch, remote-admin owner id, log retention, Google Sheet backup (all local; data/owner_settings.json)
-OWNER = OPS.Ops(os.path.join(HERE, "data"), ACCESS, log=lambda *a: print("[owner]", *a, flush=True))
+OWNER = OPS.Ops(DATA, ACCESS, log=lambda *a: print("[owner]", *a, flush=True))
 # P2-5: AiFyn-issued licence on top of the local switch (no data/licence.json = exactly the old behaviour)
 import licence as LIC  # noqa: E402
-OWNER.issued = LIC.IssuedLicence(os.path.join(HERE, "data", "licence.json"),
+OWNER.issued = LIC.IssuedLicence(os.path.join(DATA, "licence.json"),
                                  cloud_url=lambda: os.environ.get("AIFYN_CLOUD_URL") or CFG.get("aifyn_cloud_url") or "")
+# P2-7: signed updates (only for installs made by the AiFyn installer: env AIFYN_INSTALL_ROOT)
+import updater as UPmod  # noqa: E402
+UPDATER = UPmod.Updater(cloud_url=OWNER.issued.cloud_url)
 # P2-6: health check-in every 6 hours (only with the owner's tick and an activated licence)
 import heartbeat as HB  # noqa: E402
-HEARTBEAT = HB.Heartbeat(OWNER.issued, OWNER.issued.cloud_url,
-                         lambda iid: HB.build(iid, MIS_BUILD, WH.companies(), ENGINE.status,
-                                              CFG.get("update_channel") or "stable"))
+
+
+def _hb_payload(iid):
+    st = UPDATER.state() if UPDATER.enabled() else {}
+    return HB.build(iid, MIS_BUILD, WH.companies(), ENGINE.status, st.get("channel") or CFG.get("update_channel") or "stable",
+                    extra_errors={"update_failed": 1} if st.get("last_failure") else None)
+
+
+HEARTBEAT = HB.Heartbeat(OWNER.issued, OWNER.issued.cloud_url, _hb_payload)
 
 
 def tg_brief(cos, when):
@@ -72,7 +81,8 @@ def remove_company(cid, stop_sync, channel="admin"):
     then it is taken off every person's access list; cached answers are dropped (data_version)."""
     if ENGINE.status.get("running"):
         raise ValueError("A sync is running - please wait for it to finish, then try again.")
-    r = WH.remove_company(int(cid), os.path.join(HERE, "_backup"), stop_sync=bool(stop_sync))
+    backup = os.path.join(DATA, "_backup") if os.environ.get("AIFYN_DATA_DIR") else os.path.join(HERE, "_backup")
+    r = WH.remove_company(int(cid), backup, stop_sync=bool(stop_sync))
     n = ACCESS.drop_company(int(cid), r["name"])
     ACCESS.note("company removed" + (" (sync stopped)" if stop_sync else " (data only)"),
                 f"{sum(r['rows'].values())} rows; backup {os.path.basename(r['backup'])}", [r["name"]], True, channel=channel)

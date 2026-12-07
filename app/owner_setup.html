@@ -46,6 +46,12 @@ ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
 <p class="muted small" style="margin-top:0">Activating sends only the key and a fingerprint of this PC (a hash; no names, no figures) to AiFyn. The licence is then checked on this PC; it keeps working for 30 days without internet, then shows a reminder. Your data is never deleted.</p>
 <p class="muted small">Switched by the owner from Telegram: <code>/licence off</code>, <code>/licence on</code> or <code>/licence until 2027-03-31</code>. When paused, the bot replies “service paused, contact administrator” and the dashboard shows a notice. No data is deleted.</p></div>
 
+<div class="card" id="c-upd"><h2>Updates</h2><div class="st" id="upd"><span>Version</span><b>…</b></div>
+<div class="row" id="updctl" style="display:none"><label for="uch">Channel</label><select id="uch"><option value="stable">Stable</option><option value="pilot">Pilot (early)</option></select>
+<button class="btn" id="ucheck">Check now</button><button class="btn" id="uroll">Roll back</button>
+<select id="upin"></select><button class="btn" id="upinb">Pin</button></div><div class="msg" id="umsg"></div>
+<p class="muted small" style="margin-top:0">Updates are signed by AiFyn and checked on this PC before they are used. They install at night when the tool is idle; if the new version does not start properly, the previous one comes back by itself. Needs “Automatic updates” ticked above.</p></div>
+
 <div class="card" id="c-owner"><h2>Remote admin (owner's Telegram)</h2>
 <p class="muted small" style="margin-top:0">Only this Telegram user id may run owner commands on the bot (add people, give or take companies, stop access, status, licence, remove company). To find your id, message <b>@userinfobot</b> on Telegram.</p>
 <label class="f" for="oid">Owner Telegram user id(s)</label>
@@ -106,7 +112,21 @@ function draw(){const L=S.licence;
     `<span>Web app</span><b>${b.url_set?"saved":"–"}</b><span>Secret</span><b>${b.secret_set?"saved (hidden)":"–"}</b>`+
     `<span>Rows waiting</span><b>${b.pending??"–"}</b>`+(b.last_ok?`<span>Last sent</span><b>${esc(b.last_ok.replace("T"," "))}</b>`:"")+
     (b.last_error?`<span>Last problem</span><b class="muted">${esc(b.last_error)} ${esc((b.last_error_at||"").replace("T"," "))}</b>`:"");
-  $("#sen").checked=!!b.enabled;drawCalc();drawConsent()}
+  $("#sen").checked=!!b.enabled;drawCalc();drawConsent();drawUpd()}
+function drawUpd(){const U=S.updates;if(!U)return;
+  if(!U.enabled){$("#upd").innerHTML=`<span>Version</span><b>${esc(U.version)}</b><span>Updates</span><b class="muted">${esc(U.why)}</b>`;return}
+  $("#updctl").style.display="";
+  $("#upd").innerHTML=`<span>Running</span><b>${esc(U.current)}</b>`+(U.previous?`<span>Previous</span><b>${esc(U.previous)}</b>`:"")+
+    (U.pending?`<span>Waiting to install</span><b>${esc(U.pending)}</b>`:"")+(U.pinned?`<span>Pinned to</span><b>${esc(U.pinned)}</b>`:"")+
+    (U.last_failure?`<span>Last problem</span><b class="bad">${esc(U.last_failure.version)}: ${esc(U.last_failure.why)} (${esc(U.last_failure.at)})</b>`:"")+
+    `<span>Automatic updates</span><b>${U.allowed?"allowed":"not ticked"}</b>`+(U.last_check&&U.last_check.checked?`<span>Last check</span><b>${esc(U.last_check.checked.replace("T"," "))} – ${esc(U.last_check.result)}</b>`:"");
+  if(document.activeElement!==$("#uch"))$("#uch").value=U.channel||"stable";
+  if(document.activeElement!==$("#upin"))$("#upin").innerHTML=`<option value="">Follow the channel</option>`+(U.installed||[]).map(v=>`<option ${v===U.pinned?"selected":""}>${esc(v)}</option>`).join("")}
+const upd=async(d,ok)=>{const r=await post("update",d);say("#umsg",r.ok?ok:(r.error||r.message),r.ok);if(r.settings){S=r.settings;draw()}};
+$("#uch").onchange=()=>upd({action:"channel",channel:$("#uch").value},"Saved.");
+$("#ucheck").onclick=()=>upd({action:"check"},"Checked.");
+$("#uroll").onclick=()=>{if(confirm("Go back to the previous version at the next restart?"))upd({action:"rollback"},"The previous version comes back at the next restart.")};
+$("#upinb").onclick=()=>upd({action:"pin",version:$("#upin").value},"Saved.");
 let consDirty=false;
 function drawConsent(){const C=S.consent;if(!C||consDirty)return;
   const sc=C.features.find(f=>f.key==="sheet");$("#scons").checked=!!(sc&&sc.granted);

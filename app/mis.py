@@ -29,7 +29,7 @@ from web_core import AN, APP_ID, CFG, ENGINE, WH, tally_reachable
 from web_dashboard import aging_api, attention, meta, overview
 from web_mgmt import mgmt_api, mgmt_forecast, mgmt_ratios
 from web_people import CHANNEL, TUNNEL, WA_SET
-from web_telegram import HEARTBEAT, OWNER, TG
+from web_telegram import HEARTBEAT, OWNER, TG, UPDATER
 from web_owner import consent_startup
 from web_handler import Handler
 try:                                  # FastAPI + uvicorn (WORKPLAN P1-3); the old server stays behind --legacy-server
@@ -145,6 +145,46 @@ def stop_old_versions():
     return killed
 
 
+def self_test():
+    """P2-7 start-up check of this version (run by the launcher before switching to it): importing web_core opened
+    and migrated the warehouse; now the server must answer /v2. Exit code 0 = good."""
+    try:
+        srv = FastServer(0) if FastServer is not None else MisServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_address[1]
+        WH.q1("SELECT COUNT(*) FROM schema_version")
+        for _ in range(150):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/v2", timeout=10) as r:
+                    return 0 if r.status == 200 and b"<html" in r.read(4000).lower() else 1
+            except OSError:
+                time.sleep(0.1)
+        return 1
+    except Exception as ex:
+        print("[mis] self-test failed:", type(ex).__name__, flush=True)
+        return 1
+
+
+def update_loop():
+    """P2-7: checks for a signed update every 6 hours (only with the owner's tick); when one is unpacked and it is a
+    quiet time (night, no sync running) the app exits with code 75 and the launcher switches versions."""
+    import launcher
+    last_check = 0
+    while True:
+        try:
+            if time.time() - last_check > 6 * 3600:
+                last_check = time.time()
+                v = UPDATER.check_and_stage()
+                if v:
+                    print(f"[mis] update {v} downloaded and checked; it is installed at the next quiet time", flush=True)
+            if UPDATER.state().get("pending") and UPDATER.quiet(ENGINE.status.get("running")):
+                print("[mis] restarting to switch version (launcher)", flush=True)
+                os._exit(launcher.EXIT_RESTART)
+        except Exception as ex:
+            print("[mis] update check skipped:", type(ex).__name__, flush=True)
+        time.sleep(600)
+
+
 def licence_refresh_loop():
     """P2-5: renew the AiFyn licence file once a day while the cloud is reachable (does nothing if not activated)."""
     time.sleep(60)
@@ -157,6 +197,8 @@ def licence_refresh_loop():
 
 
 def main():
+    if "--self-test" in sys.argv:              # P2-7: the launcher's start-up check of a new version
+        sys.exit(self_test())
     base = int(CFG.get("server_port", 8766))
     page = "companies" if "--companies" in sys.argv else ""
     if "--new" in sys.argv:          # "OPEN MIS NEW.bat": open the new design (/v2) instead
@@ -226,6 +268,8 @@ def main():
     threading.Thread(target=warm_up_loop, daemon=True).start()
     threading.Thread(target=licence_refresh_loop, daemon=True).start()
     HEARTBEAT.start()                          # P2-6: sends nothing unless ticked and the licence is activated
+    if UPDATER.enabled():                      # P2-7: installer-managed installs only (AIFYN_INSTALL_ROOT)
+        threading.Thread(target=update_loop, daemon=True).start()
     if "--no-browser" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:

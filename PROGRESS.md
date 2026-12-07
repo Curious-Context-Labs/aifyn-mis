@@ -31,7 +31,7 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-4 AiFyn cloud skeleton | done (7 Dec 2026); not deployed |
 | P2-5 Licence | done (7 Dec 2026); placeholder public key |
 | P2-6 Heartbeat | done (7 Dec 2026) |
-| P2-7 Signed updates | partial: cloud side done; app side in progress |
+| P2-7 Signed updates with rollback | done (7 Dec 2026); placeholder public key |
 | P2-8 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
@@ -43,6 +43,40 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-7 Signed updates with rollback (scheduled run)
+
+- **Data folder:** `AIFYN_DATA_DIR` (default `app/data`, so current installs are unchanged): `web_core.DATA` and
+  `data_path()` (config `db_path` "data/…" resolves under it), access.db, WhatsApp settings, Telegram token,
+  owner settings, licence, calc settings, consent; company-removal backups go to `DATA/_backup` only when the env
+  var is set. Checked: `AIFYN_DATA_DIR=<tmp> python mis.py --self-test` writes only there.
+- **Layout** (installer-managed installs only, env `AIFYN_INSTALL_ROOT`): `versions/<v>/` + `current.json`
+  {current, previous, pending, pinned, channel, last_failure}. Without the env var updates are off ("not installed
+  with the AiFyn installer" on Owner settings).
+- `app/version.py` (`VERSION = "0.1.0"`). `app/updater.py`: check (needs consent `updates`; skipped when pinned) →
+  cloud `GET /api/update/check` → manifest verified with `UPDATE_PUBLIC_KEY` (**placeholder**, private key never
+  kept; NEEDED_FROM_OWNER #5) → download (outbound destination `aifyn_updates`, max 200 MB) → sha256 → safe unzip
+  (no absolute paths, `..`, or `data/`; must contain `mis.py`) into `versions/<v>/` → `pending`. Owner actions: set
+  channel (stable / pilot), pin an installed version, roll back (pending + pinned = previous), check now.
+- `app/launcher.py` (the installer puts it at the install root and starts it): switches to `pending`, runs the new
+  version's `mis.py --self-test` (warehouse opens and migrates, server answers `/v2`), keeps one previous version,
+  and on failure switches straight back and records `last_failure` (heartbeat sends `errors.update_failed`). The app
+  (`mis.update_loop`) checks every 6 h and exits with code 75 at a quiet time (01:00–04:59, no sync) when a version
+  is pending; the launcher loops.
+- `tools/build_release.py`: zip of `app/` (no data, tests, caches, models, backups; fixed timestamps) + signed
+  manifest {kind aifyn-update, version, sha256, min_from_version, channel, notes} with `AIFYN_UPDATE_SIGNING_KEY`.
+- Owner settings: **Updates** card (running / previous / waiting / pinned / last problem, channel, check now, roll
+  back, pin) via `POST /api/owner/update`.
+- Tests `app/_tests/test_updater.py` (key pair + local HTTP server): good update applies and only one previous
+  version is kept; bad signature (nothing downloaded), bad sha256 and failing self-test leave / restore the old
+  version; pin and roll back; no consent → no request; unsafe zip refused; a **real release of this app** staged and
+  self-tested with data in `AIFYN_DATA_DIR`. Checked by hand that a corrupt warehouse makes `--self-test` exit 1.
+- Also fixed (CI, Windows, from P2-1): `calc_settings` cache now keys on (mtime_ns, size); Windows file times are
+  coarse and a quick rewrite was missed (`test_calc_settings` failed on windows-latest at e170130).
+
+**Tests:** full command 28/28 files exit 0; snapshots 87 passed; cloud 21 passed.
+**CI note:** GitHub Actions runs for 4e5c93b did not start: "recent account payments have failed or your spending
+limit needs to be increased" (owner: GitHub → Settings → Billing). Local results above are the evidence for now.
 
 ## 2026-12-07 UTC – P2-6 Heartbeat (scheduled run)
 

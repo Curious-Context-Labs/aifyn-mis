@@ -6,13 +6,13 @@ import re
 import access as AC
 import qa3
 import whatsapp as WA
-from web_core import AN, CFG, HERE, WH, tag_companies, today
+from web_core import AN, CFG, DATA, HERE, WH, tag_companies, today
 from web_voice import voice_status, voice_transcribe
 
 
 # ---------------------------------------------------------------- access codes + WhatsApp
-ACCESS = AC.Access(os.path.join(HERE, "data", "access.db"))
-WA_SET = WA.Settings(os.path.join(HERE, "data", "whatsapp_private.json"))
+ACCESS = AC.Access(os.path.join(DATA, "access.db"))
+WA_SET = WA.Settings(os.path.join(DATA, "whatsapp_private.json"))
 def _brand():
     """Product name shown in WhatsApp replies: 'MIS Tool' unless a neutral one was set (never a group / old brand)."""
     b = (WA_SET.load().get("brand") or "").strip()

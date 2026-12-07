@@ -118,7 +118,8 @@ class Consent:
                 "confirmed": bool(d["confirmed"]), "exists": self.exists(), "text_version": TEXT_VERSION}
 
 
-_DEFAULT = Consent(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "consent.json"))
+_DEFAULT = Consent(os.path.join(os.environ.get("AIFYN_DATA_DIR") or
+                                os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"), "consent.json"))
 
 
 def default():
