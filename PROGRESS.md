@@ -1,12 +1,28 @@
 # Progress log
 
-RUN ACTIVE since 2026-12-07 04:37 UTC
-
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
-## Handoff (end of the 7 Dec 2026 00:31–03:xx UTC run)
+## Handoff (end of the 7 Dec 2026 04:37–05:5x UTC run)
+
+- **Done this run:** P4-2, P4-3, P4-4, P4-5, P4-6, P5-1, P5-2 (entries below). Every WORKPLAN task is now done
+  except the two that depend on CI.
+- **Partial / waiting (unchanged):** P2-8 Windows installer: written, never built in CI because GitHub Actions still
+  refuses to start jobs (billing; checked again at 05:24 UTC: "recent account payments have failed or your spending
+  limit needs to be increased"). P2-9 (remove the built-in server) waits for P2-8.
+- **Next step:** once the owner fixes billing, read the `windows installer` job log of the latest `dev` run and fix
+  what fails (P2-8); then P2-9: port what only `test_server_parity.py` covers into FastAPI-only tests, delete the
+  standard-library fallback and `--legacy-server`, retire the parity test, document `pip install -r
+  requirements.txt` in README_FOR_DEVELOPER.md and make `OPEN MIS.bat` say clearly when FastAPI is missing.
+- **Uncertain / worth a look:** the real Anthropic call (P4-4) has never run (no key) – check SQL quality on the
+  DEMO.md "avoid" questions first; with AI ticked, amount/days-filter questions go to the AI first (P4-5, PENDING);
+  P5-1 is deliberately thin (runner still in the Tally engine); P5-2 office access needs Windows Firewall permission
+  and a restart when switched on.
+- **Environment note:** this container started without FastAPI/uvicorn/httpx installed; the first baseline had
+  87 snapshot errors until `pip install -r requirements.txt -r cloud/requirements-dev.txt` (allowed packages).
+
+## Earlier handoff (end of the 7 Dec 2026 00:31–03:xx UTC run)
 
 - **Done this run:** P2-0, P2-1, P2-2, P2-3, P2-4, P2-5, P2-6, P2-7, P3-1, P3-2, P3-3, P3-4, P4-1 (entries below).
 - **Partial:** P2-8 Windows installer – written, portable parts tested; the Windows CI build and smoke test have
