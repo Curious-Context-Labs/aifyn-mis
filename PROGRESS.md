@@ -56,7 +56,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P3-4 WhatsApp ready | done (7 Dec 2026); no account yet |
 | P4-1 Masker | done (7 Dec 2026) |
 | P4-2 Business views | done (7 Dec 2026) |
-| P4-3 … P5-2 | not started; see WORKPLAN.md |
+| P4-3 Query guard | done (7 Dec 2026) |
+| P4-4 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -69,6 +70,27 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P4-3 Query guard (scheduled run)
+
+- New `app/qa_guard.py`: `run(db_path, sql, mask_map, cids=None, today=None)` → `{columns, rows, truncated}` or
+  raises `Refused(why)`. Separate read-only connection (`file:…?mode=ro`, `PRAGMA query_only=1`, max string length
+  1 MB), a `sqlite3` authorizer (SELECT; READ only of the P4-2 views or of tables read inside a view's own definition;
+  function allow-list; recursive CTEs, PRAGMA, ATTACH and everything else denied), text checks (one statement, no
+  comments, no quoted names, no `main.`/`temp.`/`sqlite_`, no base-table names, WITH names may not be view/table
+  names, `LIMIT` only a plain number ≤ 500), 500-row cap (`truncated`), 2-second limit (progress handler).
+  Parameters: the SQL uses `:PARTY_1`, `:AMOUNT_1` (number from "1 lakh", "Rs 5,000" …), `:DATE_1` / `:DATE_1_FROM`
+  / `:DATE_1_TO` (YYYYMMDD from "Oct 2026", "FY 2025-26", "20/11/2026" …) and `:TODAY`, all bound on the PC from the
+  mask map; any other parameter is refused. `cids` limits to the asker's companies by shadowing each view with a
+  CTE filtered on company_id (added beyond the task text: the bots serve people who see only some companies).
+- Found while building it: SQLite reports a CTE like a view to the authorizer, so a CTE named `v_sales` could have
+  read base tables; hence the WITH-name and base-table-name checks. When SQLite flattens a view for `COUNT(*)` it
+  reports a no-column read of a base table without the view name; that one case is allowed (no data is read).
+- New `_tests/test_qa_guard.py`: 51 hostile queries refused and the database file byte-identical afterwards; slow
+  triple join stopped at 2 s; giant `printf` gives NULL; good queries (sales last month = engine, parties over
+  :AMOUNT_1, CTE by month, bills over 60 days, joins, LIKE); 500-row cap; dates/amounts parsing; company limit.
+
+**Tests:** full command 33/33 files exit 0; snapshots 87 passed; cloud 32 passed.
 
 ## 2026-12-07 UTC – P4-2 Business views (scheduled run)
 
