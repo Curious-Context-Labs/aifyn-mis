@@ -24,6 +24,9 @@ from http.server import ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+for _n in ("stdout", "stderr"):       # pythonw.exe (the installed start-up task) has no console, so these are None,
+    if getattr(sys, _n) is None:      # which breaks uvicorn's log set-up: write them to nowhere instead (P2-8)
+        setattr(sys, _n, open(os.devnull, "w", encoding="utf-8"))
 import lan
 import telegram_bot as TGB
 from web_core import AN, APP_ID, CFG, ENGINE, WH, tally_reachable

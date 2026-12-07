@@ -78,6 +78,22 @@ def switch_pending(root, test=self_test, now=dt.datetime.now):
     return "rolled back"
 
 
+def mark_installed(root, version, data_dir=None):
+    """Run by the installer (P2-8) once its files are in place: `version` becomes current; on an upgrade the version
+    it replaces becomes "previous" (for rollback) and the owner's channel and pin are kept. Also records the data
+    folder in install.json."""
+    s = read_state(root)
+    old = s.get("current")
+    if old and old != version:
+        s["previous"] = old
+    s.update(current=version, pending=None)
+    s.setdefault("channel", "stable")
+    save_state(root, s)
+    if data_dir:
+        with open(os.path.join(root, "install.json"), "w", encoding="utf-8") as f:
+            json.dump({"data_dir": data_dir}, f)
+
+
 def run(root, python=sys.executable):
     env = os.environ.copy()
     env["AIFYN_INSTALL_ROOT"] = root
@@ -101,4 +117,8 @@ def run(root, python=sys.executable):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 3 and sys.argv[1] == "--installed":    # launcher.py --installed <version> [<data folder>]
+        mark_installed(os.environ.get("AIFYN_INSTALL_ROOT") or os.path.dirname(os.path.abspath(__file__)),
+                       sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+        sys.exit(0)
     sys.exit(run(os.environ.get("AIFYN_INSTALL_ROOT") or os.path.dirname(os.path.abspath(__file__))))

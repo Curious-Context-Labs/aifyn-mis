@@ -46,6 +46,10 @@ Source: "build\register-task.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{commondesktop}\MIS Tool by AiFyn"; Filename: "http://127.0.0.1:8766/v2"
 
 [Run]
+; make this version current (an upgrade keeps the old one as "previous", and the owner's update channel and pin)
+; and record the data folder (install.json)
+Filename: "{app}\python\python.exe"; Parameters: """{app}\launcher.py"" --installed {#AppVersion} ""{commonappdata}\AiFyn\MIS\data"""; \
+  WorkingDir: "{app}"; Flags: runhidden waituntilterminated; StatusMsg: "Setting up..."
 ; copy data from a 29 Nov install if one is found (copies only; the old folder is never changed)
 Filename: "{app}\python\python.exe"; Parameters: """{app}\migrate_old.py"" ""{commonappdata}\AiFyn\MIS\data"""; \
   WorkingDir: "{app}"; Flags: runhidden waituntilterminated; StatusMsg: "Looking for an older MIS install..."
@@ -76,25 +80,6 @@ begin
     Exec('powershell.exe', '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\register-task.ps1') +
          '" -AppDir "' + ExpandConstant('{app}') + '" -Stop', '', SW_HIDE, ewWaitUntilTerminated, Rc);
   Result := '';
-end;
-
-procedure CurStepChanged(CurStep: TSetupStep);
-var
-  DataDir, Json: String;
-begin
-  if CurStep = ssPostInstall then
-  begin
-    DataDir := ExpandConstant('{commonappdata}\AiFyn\MIS\data');
-    StringChangeEx(DataDir, '\', '\\', True);
-    Json := '{"data_dir": "' + DataDir + '"}';
-    SaveStringToFile(ExpandConstant('{app}\install.json'), Json, False);
-    { the installer is trusted: it switches straight to its own version; the old one stays as "previous" }
-    Json := '{"current": "{#AppVersion}", "channel": "stable"}';
-    if not FileExists(ExpandConstant('{app}\current.json')) then
-      SaveStringToFile(ExpandConstant('{app}\current.json'), Json, False)
-    else
-      SaveStringToFile(ExpandConstant('{app}\current.json'), '{"current": "{#AppVersion}", "pending": null, "channel": "stable"}', False);
-  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

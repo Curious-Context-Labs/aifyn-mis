@@ -1,12 +1,41 @@
 # Progress log
 
-RUN ACTIVE since 2026-12-07 16:37 UTC
-
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
-## Handoff (end of the 7 Dec 2026 12:37 UTC run)
+## Handoff (end of the 7 Dec 2026 16:37 UTC run)
+
+- **CI still blocked by GitHub billing** (checked 16:37 UTC, run for 0725563: "The job was not started because recent
+  account payments have failed or your spending limit needs to be increased"). Every WORKPLAN task is done except
+  P2-8 (needs the Windows CI build) and P2-9 (b)–(d) (wait for P2-8).
+- **P2-8: two real installer bugs found by review and fixed** (entry below): the installed MIS would have crashed at
+  start under `pythonw.exe` (no console → uvicorn log set-up fails), so `/v2` would never have answered and every
+  update's self-test would have rolled back; and an upgrade install reset `current.json` (lost the owner's update
+  channel, pin and the "previous" version for rollback).
+- **Tests (local, Linux):** **37/37 files exit 0**, snapshots **87 passed**, cloud **43 passed** (baseline the same
+  once the stray `app/data/mis_warehouse.db` from a manual import was deleted).
+- **Next step (unchanged):** owner fixes billing → read the `windows installer` job log of the latest `dev` run and
+  fix what fails (P2-8) → P2-9 (b)–(d).
+
+## 2026-12-07 UTC – P2-8 fixes: start without a console; upgrades keep update settings (scheduled run)
+
+**Found by reading the installer path end to end** (CI can't run). The start-up task runs `pythonw.exe launcher.py`,
+and the launcher starts the app with the same `pythonw.exe`, where `sys.stdout`/`sys.stderr` are `None`. uvicorn's
+default log formatter calls `sys.stdout.isatty()`, so `FastServer` raised `ValueError: Unable to configure formatter
+'default'` (reproduced locally). Result: `/v2` never answered after install, and `mis.py --self-test` failed, so every
+update would have rolled back.
+- `app/mis.py`: when `sys.stdout`/`sys.stderr` are `None`, point them at `os.devnull` (no change when a console exists).
+- `app/launcher.py`: new `launcher.py --installed <version> [<data folder>]`. It makes the version current; on an
+  upgrade the replaced version becomes `previous` and `channel`/`pinned` are kept; it writes `install.json`.
+- `installer/aifyn-mis.iss`: runs that as the first `[Run]` step (before the task starts the MIS) instead of the
+  Pascal `ssPostInstall` code, which overwrote `current.json` (losing channel, pin and previous) and hand-built JSON.
+- `app/_tests/test_installer.py`: +2 tests (self-test passes with `sys.stdout = sys.stderr = None`; `--installed`
+  fresh/upgrade/reinstall), +2 script checks. No snapshot changed; behaviour with a console is unchanged.
+
+**Tests:** 37/37 files exit 0, snapshots 87 passed, cloud 43 passed. CI not run (billing).
+
+## Earlier handoff (end of the 7 Dec 2026 12:37 UTC run)
 
 - **Nothing new could be finished:** CI is still blocked by GitHub billing (checked 12:37 UTC on the run for
   6a35136: "The job was not started because recent account payments have failed or your spending limit needs to be
@@ -94,7 +123,7 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-5 Licence | done (7 Dec 2026); placeholder public key |
 | P2-6 Heartbeat | done (7 Dec 2026) |
 | P2-7 Signed updates with rollback | done (7 Dec 2026); placeholder public key |
-| P2-8 Windows installer | partial (7 Dec 2026): written and the portable parts tested; CI build + smoke test not yet run (CI billing) |
+| P2-8 Windows installer | partial (7 Dec 2026): written, portable parts tested, two start-up/upgrade bugs fixed; CI build + smoke test not yet run (CI billing) |
 | P2-9 Remove the built-in server | partial (7 Dec 2026): (a) FastAPI-only tests done; removal waits for P2-8's CI verification |
 | P3-1 Relay in the cloud (Telegram) | done (7 Dec 2026) |
 | P3-2 PC relay client | done (7 Dec 2026) |

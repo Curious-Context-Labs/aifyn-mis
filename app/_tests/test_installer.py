@@ -5,7 +5,10 @@ Run:  python _tests/test_installer.py
 
 - migrate_old.py finds a 29 Nov install's app/data, copies it (never deletes or changes it), never overwrites a
   data folder that already has books, and picks the newest when there are several;
-- the launcher takes the data folder the installer wrote to install.json;
+- the launcher takes the data folder the installer wrote to install.json; `launcher.py --installed` (run by the
+  installer) makes the new version current and, on an upgrade, keeps the old one as "previous" and the owner's
+  update channel and pin;
+- the app starts with no console (pythonw.exe, as the start-up task runs it: sys.stdout/stderr are None);
 - the Inno Setup script keeps data on uninstall by default, starts at boot through the task script, and installs
   the app into versions/<version>."""
 import json, os, shutil, subprocess, sys, tempfile, time, unittest
@@ -87,6 +90,43 @@ class Launcher(unittest.TestCase):
         self.assertEqual(open(os.path.join(root, "seen.txt")).read(), data)
         self.assertTrue(os.path.isdir(data))
 
+    def test_installed_fresh_and_upgrade(self):
+        tmp = tempfile.mkdtemp(prefix="misinsti_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        root, data = os.path.join(tmp, "MIS"), os.path.join(tmp, "data")
+        os.makedirs(root)
+        shutil.copy(os.path.join(APP, "launcher.py"), root)
+        env = dict(os.environ)
+        env.pop("AIFYN_INSTALL_ROOT", None)
+
+        def installed(v):
+            r = subprocess.run([sys.executable, os.path.join(root, "launcher.py"), "--installed", v, data],
+                               env=env, timeout=60)
+            self.assertEqual(r.returncode, 0)
+            return json.load(open(os.path.join(root, "current.json")))
+
+        self.assertEqual(installed("0.1.0"), {"current": "0.1.0", "pending": None, "channel": "stable"})
+        self.assertEqual(json.load(open(os.path.join(root, "install.json"))), {"data_dir": data})
+        s = json.load(open(os.path.join(root, "current.json")))
+        s.update(channel="pilot", pinned="0.1.0", pending="0.1.5")            # the owner's choices, an update waiting
+        json.dump(s, open(os.path.join(root, "current.json"), "w"))
+        self.assertEqual(installed("0.2.0"), {"current": "0.2.0", "previous": "0.1.0", "pending": None,
+                                               "channel": "pilot", "pinned": "0.1.0"})
+        self.assertEqual(installed("0.2.0")["previous"], "0.1.0")             # reinstalling the same version
+
+
+class NoConsole(unittest.TestCase):
+    def test_self_test_passes_without_stdout(self):
+        # pythonw.exe gives the app sys.stdout = sys.stderr = None; uvicorn's log set-up used to fail on that, so the
+        # installed MIS never answered /v2 and every update's self-test failed
+        tmp = tempfile.mkdtemp(prefix="misnocon_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        code = ("import sys, runpy; sys.stdout = sys.stderr = None; sys.argv = ['mis.py', '--self-test']; "
+                "runpy.run_path('mis.py', run_name='__main__')")
+        env = dict(os.environ, AIFYN_DATA_DIR=tmp)
+        r = subprocess.run([sys.executable, "-c", code], cwd=APP, env=env, timeout=120, capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+
 
 class Script(unittest.TestCase):
     def test_iss_essentials(self):
@@ -96,6 +136,8 @@ class Script(unittest.TestCase):
         self.assertIn("MB_DEFBUTTON2, IDNO", s)                 # remove-data question defaults to No / silent = keep
         self.assertIn("register-task.ps1", s)
         self.assertIn("migrate_old.py", s)
+        self.assertIn("launcher.py\"\" --installed {#AppVersion}", s)
+        self.assertLess(s.index("--installed"), s.index("register-task.ps1\"\" -AppDir"))   # before the MIS starts
         self.assertIn('Name: "{commondesktop}\\MIS Tool by AiFyn"', s)
         t = open(os.path.join(ROOT, "installer", "register-task.ps1"), encoding="utf-8").read()
         self.assertIn("-AtStartup", t)
