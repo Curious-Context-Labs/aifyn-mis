@@ -6,6 +6,8 @@
 fastapi==0.163.2
 uvicorn==0.54.0
 pydantic==2.14.3
+# AiFyn licence check (WORKPLAN P2-5): Ed25519. Without it an activated licence shows "can't be checked".
+cryptography==50.0.1
 #
 # Optional extras: NOT installed by "pip install -r requirements.txt" (WORKPLAN P2-0). Install only if needed:
 #   pip install "faster-whisper>=1.0.0"   (or: pip install ".[voice]")   Telegram voice notes and the dashboard

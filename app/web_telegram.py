@@ -44,6 +44,10 @@ TG_TOKENS = TGB.TokenStore(os.path.join(HERE, "data", "telegram_token.txt"))
 MIS_BUILD = "3-1122-night"
 # owner tools: licence switch, remote-admin owner id, log retention, Google Sheet backup (all local; data/owner_settings.json)
 OWNER = OPS.Ops(os.path.join(HERE, "data"), ACCESS, log=lambda *a: print("[owner]", *a, flush=True))
+# P2-5: AiFyn-issued licence on top of the local switch (no data/licence.json = exactly the old behaviour)
+import licence as LIC  # noqa: E402
+OWNER.issued = LIC.IssuedLicence(os.path.join(HERE, "data", "licence.json"),
+                                 cloud_url=lambda: os.environ.get("AIFYN_CLOUD_URL") or CFG.get("aifyn_cloud_url") or "")
 
 
 def tg_brief(cos, when):

@@ -23,6 +23,10 @@ DESTINATIONS = {
                  "sends": "Replies to people who message your WhatsApp number (figures, party names), charts."},
     "sheet": {"name": "Your Google Sheet (Apps Script)", "host": "script.google.com", "consent": "sheet",
               "sends": "Activity log rows: date, time, person, company, question, answer, time taken."},
+    "aifyn_licence": {"name": "AiFyn licence service", "host": "AiFyn cloud (config.json aifyn_cloud_url)",
+                      "consent": None,
+                      "sends": "Licence key and a fingerprint of this PC (a hash; no names). Only when you activate, "
+                               "then once a day to renew the licence file."},
     "ollama": {"name": "Local AI (Ollama, if switched on in config.json)", "host": "127.0.0.1:11434 (this PC)",
                "consent": None,
                "sends": "The question, to a model running on this PC. Off by default."},

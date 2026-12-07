@@ -97,8 +97,16 @@ class Ops:
             return s
 
     # ------------------------------------------------------------ licence (local switch)
+    issued = None          # licence.IssuedLicence (WORKPLAN P2-5), set by the app; None = local switch only
+
     def licence(self, today=None):
         today = today or dt.date.today()
+        if self.issued is not None:
+            import licence as LIC
+            return LIC.combine(self._local_licence(today), self.issued.status(today))
+        return self._local_licence(today)
+
+    def _local_licence(self, today):
         L = self.load()["licence"]
         st, until = (L.get("state") or "on"), (L.get("until") or "")
         active = st == "on" or (st == "until" and bool(until) and today.isoformat() <= until)

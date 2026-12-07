@@ -28,7 +28,9 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-1 Calculation settings | done (7 Dec 2026): 3 wired, 3 stored as "coming soon" |
 | P2-2 First-run setup and consent | done (7 Dec 2026) |
 | P2-3 Outbound registry and transparency page | done (7 Dec 2026) |
-| P2-4 … P5-2 | not started; see WORKPLAN.md |
+| P2-4 AiFyn cloud skeleton | done (7 Dec 2026); not deployed |
+| P2-5 Licence | done (7 Dec 2026); placeholder public key |
+| P2-6 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -39,6 +41,49 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-5 Licence (scheduled run)
+
+- **Cloud** (`cloud/aifyn_cloud/licence.py`, `signing.py`): `POST /api/admin/licences` (client label, seats = PCs,
+  companies, expiry) returns a key `AIFYN-XXXX-XXXX-XXXX-XXXX` once (only its sha256 is stored); `GET` lists them;
+  `POST /api/admin/licences/{id}/revoke`. `POST /api/licence/activate` {key, fingerprint (sha256 hex), app_version}
+  checks key / revoked / expiry / seats (same PC may re-activate) and returns install id + secret (hash kept) and a
+  **signed licence file** `{"v":1,"payload":b64url(json),"sig":b64url(Ed25519)}` (env `AIFYN_LICENCE_SIGNING_KEY`;
+  missing → 503 and nothing is created). `POST /api/licence/refresh` (install auth) re-signs with today's date.
+- **App** (`app/licence.py`): `IssuedLicence` (file `data/licence.json`), verifies offline with the embedded
+  `LICENCE_PUBLIC_KEY` (**placeholder**: generated here, private key never kept; owner replaces it, see
+  NEEDED_FROM_OWNER #4). States: none (no file = old behaviour, `Ops.licence()` output identical, so the meta snapshot
+  is unchanged), valid, expired (paused), invalid (tampered / other key / other PC's fingerprint / wrong kind →
+  paused), cannot_check (no `cryptography` → works, with a note). More than 30 days since the file was issued →
+  warning only (banner on every page + Owner settings), never stops reading or deletes data. `ops.Ops.licence()`
+  returns the stricter of the local switch and the issued licence (`licence.combine`). Fingerprint = sha256(host name
+  + OS install id). Activation and the daily renewal (`mis.licence_refresh_loop`) go through `outbound` (new
+  destination `aifyn_licence`, no consent needed: only the key and the hash are sent). Cloud address: config
+  `aifyn_cloud_url` or env `AIFYN_CLOUD_URL` (NEEDED_FROM_OWNER #12).
+- Owner settings → Licence: AiFyn licence line, note, and an **Activate** box (`POST /api/owner/licence-activate`).
+- `tools/keys.py` prints an Ed25519 key pair (stdout only).
+- Packages: `cryptography==50.0.1` added to `requirements.txt`, pyproject `server`/`dev`, `requirements-dev.txt`
+  (+ `httpx==0.28.1` for the in-process cloud in app tests) and `cloud/requirements.txt`.
+- Tests: `cloud/tests/test_licence.py` (admin auth, activate + verify signature, refresh, seats, expiry, revoke, bad
+  keys, no signing key); `app/_tests/test_licence.py` (key pair made in the test: valid, tampered, other key, other
+  PC, wrong kind, expired, 30/31-day grace, local switch wins / issued wins, no file = old output, and activation +
+  refresh against the cloud app run in-process with uvicorn).
+
+## 2026-12-07 UTC – P2-4 AiFyn cloud skeleton (scheduled run; nothing deployed)
+
+- New `cloud/`: `api/index.py` (Vercel entry), `vercel.json` (region `bom1`, all paths → the function),
+  `requirements.txt` (fastapi, pydantic, httpx; cryptography from P2-5), `aifyn_cloud/` package: `main.create_app()`
+  (docs/openapi off, `GET /api/health`, access log with route template only), `store.py` (`MemoryStore` and
+  `UpstashStore` over the Upstash REST API with env `KV_REST_API_URL` / `KV_REST_API_TOKEN`; same methods: strings
+  with expiry, counters, lists, sets, hashes, scan), `auth.py` (admin bearer `AIFYN_ADMIN_TOKEN`, refused with 503
+  when unset; install bearer `<install id>.<secret>`, only sha256 of the secret stored), `logs.py` (scrubber masks
+  bearer tokens, `token=`/`secret=` values, Telegram bot tokens, e-mails, digit runs of 7+).
+- Tests (`cd cloud && python3 -m pytest -q`): both store backends (Upstash through an `httpx.MockTransport` fake),
+  health, admin/install auth, scrubber, request log without body/query, cloud imports nothing from `app/`,
+  vercel.json region. CI: new job `cloud` in `.github/workflows/tests.yml`. `docs/CLOUD_SETUP.md`: Vercel project
+  (root `cloud/`), Upstash, env vars, how to check `/api/health`.
+- Without the Upstash variables the cloud uses the in-memory store (logged warning; `/api/health` says `"store":
+  "memory"`), which is fine for tests but forgets everything on Vercel cold starts.
 
 ## 2026-12-07 UTC – P2-3 Outbound registry and transparency page (scheduled run)
 

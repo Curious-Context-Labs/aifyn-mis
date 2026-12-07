@@ -75,6 +75,10 @@ def owner_post(path, d):
         return {"ok": True, "settings": owner_public()}
     if path == "first-run":             # P2-2: first-run setup page
         return first_run_save(d)
+    if path == "licence-activate":      # P2-5: AiFyn licence key -> signed licence file
+        from web_telegram import MIS_BUILD
+        OWNER.issued.activate(d.get("key"), MIS_BUILD)
+        return {"ok": True, "settings": owner_public()}
     if path == "names":
         OWNER.update(lambda s: s.__setitem__("hide_names", bool(d.get("on"))))
         return {"ok": True, "settings": owner_public()}
@@ -147,6 +151,11 @@ def licence_banner(html_text):
     """When the licence is paused, every page shows a notice (nothing is deleted, the figures stay)."""
     lic = OWNER.licence()
     if lic["active"]:
+        if lic.get("warning"):          # P2-5: e.g. no contact with AiFyn for 30+ days (figures keep working)
+            note = ('<div id="mis-licence-warn" style="position:sticky;top:0;z-index:99999;background:#fff4d6;color:#5a3d00;'
+                    'padding:8px 14px;font:600 13px system-ui,sans-serif;text-align:center">'
+                    + lic["warning"].replace("&", "&amp;").replace("<", "&lt;") + '</div>')
+            return re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + note, html_text, count=1)
         return html_text
     note = ('<div id="mis-licence-note" style="position:sticky;top:0;z-index:99999;background:#7a2e0e;color:#fff;'
             'padding:8px 14px;font:600 13px system-ui,sans-serif;text-align:center">Service paused – please contact your '

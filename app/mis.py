@@ -145,6 +145,17 @@ def stop_old_versions():
     return killed
 
 
+def licence_refresh_loop():
+    """P2-5: renew the AiFyn licence file once a day while the cloud is reachable (does nothing if not activated)."""
+    time.sleep(60)
+    while True:
+        try:
+            OWNER.issued.refresh()
+        except Exception as ex:
+            print("[mis] licence renewal skipped:", type(ex).__name__, flush=True)
+        time.sleep(24 * 3600)
+
+
 def main():
     base = int(CFG.get("server_port", 8766))
     page = "companies" if "--companies" in sys.argv else ""
@@ -213,6 +224,7 @@ def main():
     except Exception as ex:
         print("[mis] owner tools not started:", ex, flush=True)
     threading.Thread(target=warm_up_loop, daemon=True).start()
+    threading.Thread(target=licence_refresh_loop, daemon=True).start()
     if "--no-browser" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:
