@@ -20,13 +20,16 @@ $pth = Get-ChildItem "$B\python" -Filter "python*._pth" | Select-Object -First 1
 # 2. Wheels for the server and the licence check (exact pins from requirements.txt), for this Python
 python -m pip install --only-binary=:all: --platform win_amd64 --python-version 3.12 --implementation cp `
   --target "$B\python\Lib\site-packages" fastapi==0.163.2 uvicorn==0.54.0 pydantic==2.14.3 cryptography==50.0.1 pip
+if ($LASTEXITCODE -ne 0) { throw "pip could not fetch the wheels" }
 
 # 3. The app (no data, tests, caches) - same rules as the update packages
 python -c "import sys,zipfile,io; sys.path.insert(0, r'$Root\tools'); import build_release as B; zipfile.ZipFile(io.BytesIO(B.build_zip())).extractall(r'$B\app')"
+if ($LASTEXITCODE -ne 0) { throw "could not pack the app" }
 Copy-Item "$Root\app\launcher.py" "$B\launcher.py"
 Copy-Item "$PSScriptRoot\migrate_old.py" "$B\migrate_old.py"
 Copy-Item "$PSScriptRoot\register-task.ps1" "$B\register-task.ps1"
 $ver = (python -c "import sys; sys.path.insert(0, r'$Root\tools'); import build_release as B; print(B.app_version())").Trim()
+if ($LASTEXITCODE -ne 0 -or -not $ver) { throw "could not read the app version" }
 Write-Host "App version $ver"
 
 # 4. Compile the installer

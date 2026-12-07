@@ -1,12 +1,23 @@
 # Progress log
 
-RUN ACTIVE since 2026-12-07 12:37 UTC
-
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
-## Handoff (end of the 7 Dec 2026 08:37–09:xx UTC run)
+## Handoff (end of the 7 Dec 2026 12:37 UTC run)
+
+- **Nothing new could be finished:** CI is still blocked by GitHub billing (checked 12:37 UTC on the run for
+  6a35136: "The job was not started because recent account payments have failed or your spending limit needs to be
+  increased"). Every WORKPLAN task is done except P2-8 (needs the Windows CI build) and P2-9 (b)–(d) (wait for P2-8).
+- **Small P2-8 hardening:** `installer/build.ps1` now stops with a clear message when pip, the app packing step or
+  the version read fails (PowerShell's `$ErrorActionPreference = "Stop"` does not catch a native command's exit
+  code, so a failed wheel download would have gone on to build a broken installer). No app code changed.
+- **Tests (local, Linux):** baseline and after both **37/37 files exit 0**, snapshots **87 passed**, cloud
+  **43 passed**. CI not run (billing). The PowerShell change can't be run here; it only adds exit-code checks.
+- **Next step (unchanged):** owner fixes billing → read the `windows installer` job log of the latest `dev` run and
+  fix what fails (P2-8) → P2-9 (b)–(d) as listed in the previous handoff.
+
+## Earlier handoff (end of the 7 Dec 2026 08:37–09:xx UTC run)
 
 - **Done this run:** P2-9 part (a) only: `app/_tests/test_fastapi_server.py` pins, on the FastAPI server alone,
   everything that only `test_server_parity.py` checked (pages, headers, 403/404 bodies, localhost guard, admin POSTs
