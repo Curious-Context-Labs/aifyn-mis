@@ -33,7 +33,9 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-6 Heartbeat | done (7 Dec 2026) |
 | P2-7 Signed updates with rollback | done (7 Dec 2026); placeholder public key |
 | P2-8 Windows installer | partial (7 Dec 2026): written and the portable parts tested; CI build + smoke test not yet run (CI billing) |
-| P2-9 … P5-2 | not started; see WORKPLAN.md |
+| P2-9 Remove the built-in server | waiting for P2-8's CI verification (installer must bundle FastAPI first) |
+| P3-1 Relay in the cloud (Telegram) | done (7 Dec 2026) |
+| P3-2 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -44,6 +46,29 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P3-1 Relay in the cloud, Telegram (scheduled run)
+
+- **P2-9 skipped for now:** it removes the built-in server "after P2-8 every install bundles FastAPI"; P2-8's
+  Windows build is not verified yet (CI not running), so the fallback stays. P2-9 is next once P2-8 is green.
+- `cloud/aifyn_cloud/relay.py`: `POST /api/telegram/webhook` (header `X-Telegram-Bot-Api-Secret-Token` =
+  `TELEGRAM_WEBHOOK_SECRET`; 401 wrong, 503 unset). `POST /api/relay/link-code` (install auth, `person_ref` = the PC's
+  person id, never a name; 15-min one-time code; link `https://t.me/<TELEGRAM_BOT_USERNAME>?start=<code>`).
+  `/start <code>` maps the chat to the install (`relay:chat:telegram:<chat>`), queues a `link` event and replies
+  "Linked". Other messages from linked chats are queued as the raw Telegram update (so the PC can reuse
+  `telegram_bot`'s pipeline); unknown chats get the "send your link" reply. Queue per install (hash + order list,
+  24 h TTL, expired items dropped on pull, deleted on ack). `GET /api/relay/pull` (long poll up to 25 s),
+  `POST /api/relay/ack`, `POST /api/relay/send` (allowed Bot API methods only; only to chats linked to the calling
+  install, except answerCallbackQuery; photo/document as base64 → multipart). Sender `TelegramSender` uses
+  `TELEGRAM_BOT_TOKEN`. Bodies never logged or kept after delivery. Voice: the webhook fetches the file and puts the
+  bytes in the queued event (for P3-3).
+- `tools/set_webhook.py` prints the `setWebhook` call (nothing sent).
+- `cloud/tests/test_relay.py` with a fake Telegram (`tests/fakes.py`, httpx MockTransport): link → message in →
+  pull → ack → reply out; code one-time and 15-min expiry; queue 24 h expiry; wrong/missing secret; unknown chat
+  reply; replies only to own chats and allowed methods; photo upload; bodies not logged.
+
+**Tests:** cloud 27 passed. App code unchanged since the last full run (29/29, 87 snapshots), so the app suite was
+not re-run for this cloud-only commit; it runs again with P3-2.
 
 ## 2026-12-07 UTC – P2-8 Windows installer (scheduled run; partial)
 
