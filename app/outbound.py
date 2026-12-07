@@ -27,6 +27,10 @@ DESTINATIONS = {
                       "consent": None,
                       "sends": "Licence key and a fingerprint of this PC (a hash; no names). Only when you activate, "
                                "then once a day to renew the licence file."},
+    "aifyn_heartbeat": {"name": "AiFyn health check-in", "host": "AiFyn cloud (config.json aifyn_cloud_url)",
+                        "consent": "heartbeat",
+                        "sends": "Every 6 hours: app version, OS, uptime, number of books, when each last synced, "
+                                 "error counts. No names, amounts or phone numbers."},
     "ollama": {"name": "Local AI (Ollama, if switched on in config.json)", "host": "127.0.0.1:11434 (this PC)",
                "consent": None,
                "sends": "The question, to a model running on this PC. Off by default."},

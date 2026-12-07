@@ -29,7 +29,7 @@ from web_core import AN, APP_ID, CFG, ENGINE, WH, tally_reachable
 from web_dashboard import aging_api, attention, meta, overview
 from web_mgmt import mgmt_api, mgmt_forecast, mgmt_ratios
 from web_people import CHANNEL, TUNNEL, WA_SET
-from web_telegram import OWNER, TG
+from web_telegram import HEARTBEAT, OWNER, TG
 from web_owner import consent_startup
 from web_handler import Handler
 try:                                  # FastAPI + uvicorn (WORKPLAN P1-3); the old server stays behind --legacy-server
@@ -225,6 +225,7 @@ def main():
         print("[mis] owner tools not started:", ex, flush=True)
     threading.Thread(target=warm_up_loop, daemon=True).start()
     threading.Thread(target=licence_refresh_loop, daemon=True).start()
+    HEARTBEAT.start()                          # P2-6: sends nothing unless ticked and the licence is activated
     if "--no-browser" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:

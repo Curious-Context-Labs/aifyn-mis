@@ -14,7 +14,7 @@ from .store import store_from_env
 log = get_logger("aifyn.cloud")
 
 
-def create_app(store=None, today=None):
+def create_app(store=None, today=None, clock=None):
     store = store if store is not None else store_from_env()
     app = FastAPI(title="AiFyn cloud", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.store = store
@@ -47,6 +47,9 @@ def create_app(store=None, today=None):
     app.state.require_install = install
     from . import licence
     app.include_router(licence.router(store, install, **({"today": today} if today else {})))
+    from . import heartbeat, updates
+    app.include_router(updates.router(store))
+    app.include_router(heartbeat.router(store, install, **({"clock": clock} if clock else {})))
 
     @app.get("/api/admin/ping")
     def admin_ping(_=Depends(require_admin)):

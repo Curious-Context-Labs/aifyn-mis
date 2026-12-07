@@ -48,6 +48,11 @@ OWNER = OPS.Ops(os.path.join(HERE, "data"), ACCESS, log=lambda *a: print("[owner
 import licence as LIC  # noqa: E402
 OWNER.issued = LIC.IssuedLicence(os.path.join(HERE, "data", "licence.json"),
                                  cloud_url=lambda: os.environ.get("AIFYN_CLOUD_URL") or CFG.get("aifyn_cloud_url") or "")
+# P2-6: health check-in every 6 hours (only with the owner's tick and an activated licence)
+import heartbeat as HB  # noqa: E402
+HEARTBEAT = HB.Heartbeat(OWNER.issued, OWNER.issued.cloud_url,
+                         lambda iid: HB.build(iid, MIS_BUILD, WH.companies(), ENGINE.status,
+                                              CFG.get("update_channel") or "stable"))
 
 
 def tg_brief(cos, when):

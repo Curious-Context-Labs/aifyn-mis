@@ -30,7 +30,9 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-3 Outbound registry and transparency page | done (7 Dec 2026) |
 | P2-4 AiFyn cloud skeleton | done (7 Dec 2026); not deployed |
 | P2-5 Licence | done (7 Dec 2026); placeholder public key |
-| P2-6 … P5-2 | not started; see WORKPLAN.md |
+| P2-6 Heartbeat | done (7 Dec 2026) |
+| P2-7 Signed updates | partial: cloud side done; app side in progress |
+| P2-8 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -41,6 +43,29 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-6 Heartbeat (scheduled run)
+
+- **App** `app/heartbeat.py`: `build()` makes the body from an explicit allow-list (`ALLOWED`, `BOOK_ALLOWED`):
+  install id, app version, OS, uptime, books count, per book only its position, source, last sync time and state
+  (ok / stale after 2 days / never / disabled), error counts by kind (failed outbound calls per destination from the
+  outbound log, `sync` when the last sync errored), update channel (config `update_channel`, default stable).
+  Odd values are dropped (non-time `last_sync` → null, odd source → "other"). `Heartbeat.send_once()` sends only if
+  consent `heartbeat` is ticked **and** the licence is activated (install id + secret); goes through `outbound`
+  (new destination `aifyn_heartbeat`, consent heartbeat). Thread started in `mis.main` (first after 2 min, then
+  every 6 hours).
+- **Cloud** `cloud/aifyn_cloud/heartbeat.py`: `POST /api/heartbeat` (install auth; pydantic models with
+  `extra="forbid"`, patterns on every string, install id must match the token); keeps `hb:latest:<id>` and a history
+  list trimmed to 30 days; `GET /api/admin/installs` (version, channel, OS, books, last seen, hours since, sync
+  health, errors), `/api/admin/installs/{id}/history`, and `/admin` (static page that asks for the admin token and
+  calls the JSON endpoint; holds no data itself).
+- Tests: `app/_tests/test_heartbeat.py` (allow-list on the synthetic books: no company-name word, no number ≥ 10^7
+  outside timestamps; refuses without tick / without licence; with both it arrives at the in-process cloud and is
+  listed; withdrawing stops it); `cloud/tests/test_heartbeat.py` (store + list, allow-list refusals, 30-day history).
+- Also committed here (tested, part of P2-7): cloud `updates.py` (`POST /api/admin/update/publish`, `GET
+  /api/update/check`) and `cloud/tests/test_updates.py`.
+
+**Tests:** full command 27/27 files exit 0; snapshots 87 passed; cloud 21 passed.
 
 ## 2026-12-07 UTC – P2-5 Licence (scheduled run)
 
