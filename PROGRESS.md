@@ -55,7 +55,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P3-3 Voice notes via the relay | done (7 Dec 2026): transcription on the PC |
 | P3-4 WhatsApp ready | done (7 Dec 2026); no account yet |
 | P4-1 Masker | done (7 Dec 2026) |
-| P4-2 … P5-2 | not started; see WORKPLAN.md |
+| P4-2 Business views | done (7 Dec 2026) |
+| P4-3 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -68,6 +69,25 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P4-2 Business views (scheduled run)
+
+- New migration `app/migrations/0003_business_views.sql`: read-only views `v_companies`, `v_ledgers`,
+  `v_journal_lines`, `v_sales`, `v_purchases`, `v_receipts`, `v_payments`, `v_ledger_balances`, `v_party_balances`,
+  `v_outstanding_bills` (from the bill-wise pending bills, with `age_days` to today), `v_item_lines`, `v_expenses`.
+  Dates come as `date` ('YYYY-MM-DD') and `ymd` (YYYYMMDD integer). Sales/purchases exclude GST (as the app does
+  today) with a separate `gst_amount`; receipts/payments follow the cash-flow rule (non-cash lines of vouchers that
+  touch cash/bank).
+- New `app/qa_views.py`: a plain-English description of every view and column (`VIEWS`, `VIEWS_VERSION`,
+  `describe()` = what will go to the cloud with a masked question). No data in either.
+- New `_tests/test_qa_views.py`: descriptions match the views column for column; no names in the view SQL or the
+  descriptions; on the synthetic books the views give the engine's figures: sales, purchases, expenses, collections,
+  supplier payments, total cash in/out for last month (one company and all), GST column, every ledger balance,
+  top customer owed and receivables/payables totals, item lines, bills.
+- This container had no FastAPI installed at the start (snapshots errored in the first baseline run); installed the
+  pinned `requirements.txt` + cloud requirements (allowed packages), after which the baseline is as recorded.
+
+**Tests:** full command 32/32 files exit 0; snapshots 87 passed; cloud 32 passed.
 
 ## 2026-12-07 UTC – P4-1 Masker (scheduled run)
 
