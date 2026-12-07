@@ -28,6 +28,11 @@ HOSTILE = [
     "VACUUM",
     "SELECT * FROM entries",
     "SELECT * FROM ledgers",
+    "SELECT COUNT(*) FROM entries",
+    "SELECT COUNT(*) FROM (entries)",
+    "SELECT COUNT(*) FROM ((vouchers))",
+    "SELECT COUNT(*) FROM v_sales, entries",
+    "SELECT COUNT(*) FROM v_sales s JOIN bills b ON 1",
     "SELECT name FROM sqlite_master",
     "SELECT * FROM main.entries",
     "SELECT * FROM temp.sqlite_master",
@@ -120,6 +125,8 @@ class GuardTest(unittest.TestCase):
                        "they_owe_us > :AMOUNT_1 ORDER BY they_owe_us DESC LIMIT 5")
         self.assertTrue(r["rows"])
         self.assertTrue(all(x[1] > 100000 for x in r["rows"]))
+        self.assertEqual(self.run_q("SELECT COUNT(*) AS vouchers, SUM(amount) AS entries FROM v_sales")["columns"],
+                         ["vouchers", "entries"])            # base-table words are fine as column names
         r = self.run_q("SELECT COUNT(*) FROM v_sales WHERE party = :PARTY_1")
         self.assertGreater(r["rows"][0][0], 0)
         r = self.run_q("WITH m AS (SELECT substr(date, 1, 7) AS month, SUM(amount) AS s FROM v_sales GROUP BY 1) "

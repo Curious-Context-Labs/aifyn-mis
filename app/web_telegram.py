@@ -104,6 +104,12 @@ MODE_FILE = os.path.join(DATA, "telegram_mode.json")
 RELAY = RC.RelayApi(OWNER.issued, OWNER.issued.cloud_url, on_link=lambda ev: RC.bind_link(TG, ACCESS, ev))
 from web_people import BOT as _WA_BOT  # noqa: E402
 RELAY.on_whatsapp = RC.whatsapp_handler(RELAY, _WA_BOT)       # P3-4: WhatsApp as the relay's second channel
+# P4-5: AI help for questions the rules can't answer (dashboard Ask bar and bots); does nothing unless ticked,
+# the licence is activated and the cloud is reachable
+import qa_ai  # noqa: E402
+AI = qa_ai.Fallback(OWNER.issued, OWNER.issued.cloud_url, people=lambda: [p["name"] for p in ACCESS.people()],
+                    money=qa3._fmt)
+qa3.AI_FALLBACK = AI
 
 
 class _RelayTokens:

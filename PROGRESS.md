@@ -58,7 +58,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P4-2 Business views | done (7 Dec 2026) |
 | P4-3 Query guard | done (7 Dec 2026) |
 | P4-4 AI query service (cloud) | done (7 Dec 2026); no Anthropic key yet (fake client in tests) |
-| P4-5 … P5-2 | not started; see WORKPLAN.md |
+| P4-5 Wire AI into Q&A | done (7 Dec 2026); off unless ticked + licence + cloud |
+| P4-6 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -71,6 +72,31 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P4-5 AI help wired into Q&A (scheduled run)
+
+- New `app/qa_ai.py` (`Fallback`, `wants_ai`, `phrase`). `qa3.answer()` calls `qa3.AI_FALLBACK` (None by default =
+  rules only, exactly as before) after the rules; `web_telegram` installs it at start-up, so the dashboard Ask bar,
+  Telegram (own bot and relay) and WhatsApp all get it. It runs only when the rules return "could not understand"
+  (`ok` False, no intent) **or** the question has an amount/days filter the rules ignore ("more than 1 lakh",
+  "over 60 days", "1 lakh se zyada"), and only with consent `ai`, an activated and active licence and a cloud
+  address. Steps: mask (names of the asker's companies + Access people) → `POST /api/ai/query` through
+  `outbound` (new destination `aifyn_ai`, consent `ai`; shown on /transparency) → `qa_guard.run` limited to the
+  asker's companies → phrased answer (`intent: "ai"`, title/note "Worked out by AI: <explanation>"; one value →
+  "Label: ₹…"; rows → "N results" with names · amounts). An unclear name → "Did you mean X or Y?". Any failure
+  (offline, no key in the cloud, AI can't answer, guard refusal) → the rules' reply unchanged; `Fallback.last` keeps
+  the reason (no data).
+- **Guard change (P4-3):** base-table names are now refused only where they'd be a table (after FROM / JOIN / a
+  comma / an opening bracket), not as column names — the AI legitimately writes `COUNT(*) AS vouchers`.
+- New `_tests/test_qa_ai.py`: cloud app in-process (uvicorn, fake Anthropic) + qa3 on the synthetic books:
+  "Who owes us more than 1 lakh for over 60 days?" (DEMO.md "avoid") answered by the AI path with exactly the
+  customers worked out independently from the bills; the cloud saw only "who owes us more than AMOUNT_1 for over
+  sixty days"; second ask served from the cache; rules' reply unchanged with no tick / no licence / cloud down / no
+  address; a not-understood question goes to the AI; company limit holds. Snapshots unchanged (AI off by default).
+- **Owner may want to know:** with AI ticked, questions with "more than / over / above … <number>" now go to the AI
+  first even when the rules would have given an answer (the rules ignore such filters today).
+
+**Tests:** full command 34/34 files exit 0; snapshots 87 passed; cloud 40 passed.
 
 ## 2026-12-07 UTC – P4-4 AI query service, cloud (scheduled run)
 

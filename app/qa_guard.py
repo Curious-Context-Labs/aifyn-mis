@@ -140,7 +140,7 @@ def check(sql):
         raise Refused("only SELECT is allowed")
     if re.search(r"(?i)\b(main|temp|temporary)\s*\.|\bsqlite_", bare):
         raise Refused("schema names are not allowed")
-    named = {w.lower() for w in re.findall(r"[A-Za-z_]\w*", bare)} & BASE_TABLES
+    named = {w.lower() for w in re.findall(r"(?:\bFROM|\bJOIN|,|\()\s*([A-Za-z_]\w*)", bare, re.I)} & BASE_TABLES
     if named:
         raise Refused(f"only the business views may be read (not {sorted(named)[0]})")
     for name in _CTE.findall(bare):

@@ -1270,13 +1270,21 @@ def add_dates(r, ctx):
     return r
 
 
+AI_FALLBACK = None      # set by the app to qa_ai.Fallback (P4-5); None = rules only, exactly as before
+
+
 def answer(question, an, cids, today=None, cfg=None, default_period=None):
     today = today or dt.date.today()
     ctx = Ctx(an, cids, today, default_period=default_period)
     q = (question or "").strip()
     if q and LAST_ENTRY_RE.search(" " + norm(q) + " "):
         return ans_last_entry(q, ctx)
-    return add_dates(_answer(question, an, cids, today, cfg, default_period, ctx), ctx)
+    r = add_dates(_answer(question, an, cids, today, cfg, default_period, ctx), ctx)
+    if AI_FALLBACK is not None:                 # P4-5: AI help, only when installed, ticked and reachable
+        a = AI_FALLBACK(question, r, an.wh, cids, today)
+        if a:
+            return a
+    return r
 
 
 FD_Q = re.compile(r"\bfds?\b|\bfdrs?\b|\bfixed deposits?\b|\bterm deposits?\b|\bmargin money\b")

@@ -38,6 +38,11 @@ DESTINATIONS = {
                     "consent": "relay",
                     "sends": "Replies to people who message the AiFyn bot (figures, party names), charts, daily briefs; "
                              "collects their questions and voice notes. Deleted by AiFyn once delivered."},
+    "aifyn_ai": {"name": "AiFyn AI help (unusual questions)", "host": "AiFyn cloud (config.json aifyn_cloud_url)",
+                 "consent": "ai",
+                 "sends": "Only a question the built-in rules can't answer, with names, amounts and dates replaced by "
+                          "placeholders (PARTY_1, AMOUNT_1), plus a description of the report tables. Never figures "
+                          "or results; the query it sends back runs on this PC."},
     "ollama": {"name": "Local AI (Ollama, if switched on in config.json)", "host": "127.0.0.1:11434 (this PC)",
                "consent": None,
                "sends": "The question, to a model running on this PC. Off by default."},
