@@ -33,6 +33,11 @@ The existing HTML/JS screens stay as built.
 | AI query service | masked question (`PARTY_1`, `AMOUNT_1`) + descriptions of business views; returns a parameterised `SELECT` | masked text (to improve rules) |
 | Messaging relay | Telegram + WhatsApp messages, one AiFyn bot, after client consent; queues while the PC is offline | no, pass-through (deleted on delivery, 24 h max) |
 | Transcription | voice notes: **on the PC** (offline faster-whisper), passed through the relay as bytes | no |
+
+**Voice notes through the relay (P3-3, decided 7 Dec 2026 in the owner's absence, reversible):** the cloud fetches the
+voice file from Telegram and passes the bytes to the PC inside the pulled message (never stored); the PC transcribes
+with the existing offline faster-whisper (`web_voice.py`). Server-side transcription would need a small VM
+(faster-whisper does not fit Vercel functions' size and time limits).
 | Licence | licence key + machine fingerprint hash; returns a signed licence file | licence record, install id |
 
 **Hosting (owner decision, 6 Dec 2026):** Vercel to begin with: one FastAPI app in `cloud/`, region `bom1`

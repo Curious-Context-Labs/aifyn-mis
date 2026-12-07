@@ -36,6 +36,11 @@ ol{margin:0;padding-left:20px;line-height:1.7;color:var(--ink2)}
 <div class="card"><h2>Status</h2>
 <div class="st" id="st"><span>State</span><b>…</b></div></div>
 
+<div class="card" id="modecard"><h2>Which bot</h2>
+<label class="small" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="tgmode" value="own"> <span><b>Your own bot</b> – you create it with @BotFather and paste its token below (as before).</span></label>
+<label class="small" style="display:flex;gap:8px;align-items:flex-start;margin:6px 0"><input type="radio" name="tgmode" value="relay"> <span><b>AiFyn bot (relay)</b> – no token needed. People open a link from the Access page. Needs an activated AiFyn licence.</span></label>
+<label class="small" id="rcwrap" style="display:flex;gap:8px;align-items:flex-start;margin:8px 0 0 26px"><input type="checkbox" id="rcons"> I agree: questions and answers pass through AiFyn's message relay (in India) to Telegram. AiFyn deletes each message once delivered (24 hours at most).</label>
+<div class="row"><button class="btn pri" id="msave">Use this bot</button></div><div class="msg" id="mmsg"></div></div>
 <div class="card"><h2>Bot token</h2>
 <div class="row"><label class="sr" for="tok" style="position:absolute;left:-9999px">Bot token</label>
 <input id="tok" type="password" autocomplete="off" spellcheck="false" placeholder="Paste the token from @BotFather (123456789:AA…)">
@@ -73,5 +78,12 @@ $("#save").onclick=async()=>{const t=$("#tok").value.trim();if(!t){say("Paste th
     say(r.test&&r.test.ok?`Saved. Connected to @${r.test.username}.`:`Saved, but the test failed: ${r.test?r.test.error:""}`,r.test&&r.test.ok)}finally{$("#save").disabled=false;status()}};
 $("#test").onclick=async()=>{$("#test").disabled=true;try{const r=await post("test",{token:$("#tok").value.trim()});say(r.ok?`Works – this is @${r.username}.`:r.error,r.ok)}finally{$("#test").disabled=false}};
 $("#rm").onclick=async()=>{if(!confirm("Remove the token? The Telegram bot stops answering."))return;const r=await post("remove");say(r.env_token?"Removed the saved file, but a token is also set as an environment variable (MIS_TELEGRAM_TOKEN).":"Removed. The bot has stopped.",true);status()};
-status();setInterval(status,3000);
+let modeSeen=false;
+async function mode(){try{const s=await fetch("/api/telegram/status",{cache:"no-store"}).then(r=>r.json());
+  if(!modeSeen){document.querySelectorAll('[name=tgmode]').forEach(e=>{e.checked=e.value===(s.mode||"own")});modeSeen=true}
+  if(s.mode==="relay"&&s.relay_why)$("#mmsg").innerHTML=`<span class="bad">AiFyn bot waiting: ${esc(s.relay_why)}</span>`}catch(e){}}
+$("#msave").onclick=async()=>{const m=(document.querySelector('[name=tgmode]:checked')||{}).value||"own";
+  const r=await post("mode",{mode:m,consent:$("#rcons").checked});
+  $("#mmsg").innerHTML=r.ok?(r.ready||m==="own"?'<span class="ok">Saved.</span>':`<span class="bad">Saved, but the AiFyn bot is waiting: ${esc(r.why)}</span>`):`<span class="bad">${esc(r.error)}</span>`;status()};
+mode();status();setInterval(status,3000);
 </script></body></html>

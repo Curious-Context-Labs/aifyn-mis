@@ -35,7 +35,9 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-8 Windows installer | partial (7 Dec 2026): written and the portable parts tested; CI build + smoke test not yet run (CI billing) |
 | P2-9 Remove the built-in server | waiting for P2-8's CI verification (installer must bundle FastAPI first) |
 | P3-1 Relay in the cloud (Telegram) | done (7 Dec 2026) |
-| P3-2 … P5-2 | not started; see WORKPLAN.md |
+| P3-2 PC relay client | done (7 Dec 2026) |
+| P3-3 Voice notes via the relay | done (7 Dec 2026): transcription on the PC |
+| P3-4 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -46,6 +48,35 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P3-2 PC relay client and P3-3 voice notes via the relay (scheduled run)
+
+- `app/relay_client.py`: `RelayApi` has the same calls as `telegram_bot.Api`, so the bot's answer and render
+  pipeline is unchanged: `getUpdates` = long poll of `GET /api/relay/pull` (acked at once, like the bot's offset),
+  sends = `POST /api/relay/send` (photos/documents base64), `getMe`/`deleteWebhook`/`setMyCommands` answered locally,
+  `getFile`/`download` serve voice bytes that came with the message. `link` events bind the chat to the person
+  (`bind_link` uses the person's access code locally; the cloud only sees the person's id). Needs consent `relay`
+  and an activated licence; calls go through `outbound` (new destination `aifyn_relay`).
+- `telegram_bot.TelegramBot.consent_feature` ("telegram" / "relay") is what the polling loop checks; nothing else in
+  the bot changed. `web_telegram`: mode file `data/telegram_mode.json` ("own" default = as before, or "relay");
+  `apply_telegram_mode()` swaps the bot's api/token source; `POST /api/telegram/mode` {mode, consent},
+  `POST /api/telegram/relay-link` {id}; `/api/telegram/status` adds `mode` (+ `relay_why` in relay mode). Daily
+  briefs and alerts use the same bot object, so they go through the relay in relay mode.
+- Telegram setup page: "Which bot" card (own bot / AiFyn bot (relay) with its consent tick). Access page: "AiFyn bot
+  links" card in relay mode (pick a person → one-time 15-minute link). No QR code (the standard library can't make
+  one simply); the link is shown.
+- **P3-3:** the cloud webhook fetches the voice file and passes the bytes in the queued message (not stored); the PC
+  transcribes with the existing offline faster-whisper. Recorded in `docs/ARCHITECTURE.md`.
+- New `app/_tests/test_relay_client.py`: cloud app in-process (uvicorn, in-memory store, fake Telegram via
+  httpx MockTransport) + PC bot with `RelayApi` on the synthetic books: link made on the PC and opened in the chat →
+  the question gets **the same text as the own-bot mode**; not delivered twice; a voice note goes end to end with a
+  stubbed transcriber; nothing moves without the tick; withdrawing stops it. Pages checked in a browser.
+- Local pitfall hit and cleaned: importing `web_telegram` from `app/` by hand creates `app/data/mis_warehouse.db`
+  (empty) and breaks the suite; removed it before the run.
+
+**Tests:** full command 30/30 files exit 0; snapshots 87 passed; cloud 27 passed (then a 3-line error-message
+tidy in `/api/telegram/relay-link`, re-checked with test_relay_client, test_server_parity, test_outbound,
+test_package).
 
 ## 2026-12-07 UTC – P3-1 Relay in the cloud, Telegram (scheduled run)
 

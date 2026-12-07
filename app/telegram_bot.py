@@ -796,6 +796,7 @@ class TelegramBot:
         self.chart = chart if chart is not None else chart_png_mpl
         self.api_base = api_base or (lambda: (os.environ.get("MIS_TELEGRAM_API") or DEFAULT_API))
         self.api = Api(self.tokens.get, self.api_base)
+        self.consent_feature = "telegram"          # P3-2: "relay" when the AiFyn bot (relay) mode is on
         self._log = log or (lambda *a: None)
         self.short = short or AC.Bot.short
         self._scoper = AC.Bot(access, None, None)
@@ -920,7 +921,7 @@ class TelegramBot:
                     self.st["state"] = "no token"
                     self._sleep(5)
                     continue
-                if not consent.allowed("telegram"):           # P2-2: waits (sends nothing) until the box is ticked
+                if not consent.allowed(self.consent_feature):   # P2-2: waits (sends nothing) until the box is ticked
                     self.st["state"] = "waiting for the owner's consent (Owner settings)"
                     self._tok_seen = None
                     self._sleep(5)

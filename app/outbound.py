@@ -34,6 +34,10 @@ DESTINATIONS = {
     "aifyn_updates": {"name": "AiFyn updates", "host": "AiFyn cloud + the package's HTTPS address (Vercel Blob)",
                       "consent": "updates",
                       "sends": "The app's version number and update channel; downloads the new version."},
+    "aifyn_relay": {"name": "AiFyn bot relay (Telegram / WhatsApp)", "host": "AiFyn cloud (config.json aifyn_cloud_url)",
+                    "consent": "relay",
+                    "sends": "Replies to people who message the AiFyn bot (figures, party names), charts, daily briefs; "
+                             "collects their questions and voice notes. Deleted by AiFyn once delivered."},
     "ollama": {"name": "Local AI (Ollama, if switched on in config.json)", "host": "127.0.0.1:11434 (this PC)",
                "consent": None,
                "sends": "The question, to a model running on this PC. Off by default."},

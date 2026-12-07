@@ -86,6 +86,12 @@ details summary{cursor:pointer;color:var(--ink2);font-weight:600}
   <div id="tgbody"></div>
 </div>
 
+<div class="card" id="rlcard" style="display:none">
+  <div class="hd"><h2>AiFyn bot links</h2><span class="sp"></span><span class="muted small">Send a person their link; it works once, for 15 minutes.</span></div>
+  <div class="row"><select id="rlwho"></select> <button class="btn pri" id="rlmake">Make link</button></div>
+  <div class="url" id="rlout" style="margin-top:8px"></div>
+</div>
+
 <details class="card" id="wacard">
   <summary><h2>WhatsApp (later, optional)</h2><span class="sp" style="flex:1"></span><span class="status"><span class="dot" id="wdot"></span><span id="wst">Checking…</span></span></summary>
   <div id="wbody" style="margin-top:14px"></div>
@@ -157,7 +163,11 @@ document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]")
     unlink:`Unlink ${p.name}'s phone? They (or a new phone) can send the same code again.`,delete:`Remove ${p.name} from the list?`}[a];
   if(ask&&!confirm(ask))return;const r=await post(a,{id});if(!r.ok)return err(r.error);err("");if(r.code)showCode(p.name,r.code);load();loadLog()});
 /* ---- Telegram connection ---- */
-async function loadTG(){try{TG=await get("/api/telegram/status")}catch(e){TG=null}renderTG()}
+async function loadTG(){try{TG=await get("/api/telegram/status")}catch(e){TG=null}renderTG();renderRL()}
+function renderRL(){const on=TG&&TG.mode==="relay";$("#rlcard").style.display=on?"":"none";if(!on)return;
+  if(document.activeElement!==$("#rlwho"))$("#rlwho").innerHTML=P.filter(p=>p.status!=="revoked").map(p=>`<option value="${p.id}">${esc(p.name)}${p.note?" · "+esc(p.note):""}</option>`).join("")}
+$("#rlmake").onclick=async()=>{const r=await fetch("/api/telegram/relay-link",{method:"POST",headers:{"Content-Type":"application/json","X-MIS":"1"},body:JSON.stringify({id:+$("#rlwho").value})}).then(r=>r.json());
+  $("#rlout").innerHTML=r.ok?(r.link?`<span class="code">${esc(r.link)}</span>`:`Code: <span class="code">${esc(r.code)}</span>`):`<span class="bad">${esc(r.error||"Could not make a link")}</span>`};
 function renderTG(){const t=TG||{};const up=t.running&&t.state==="running";
   $("#tgdot").className="dot "+(up?"on":t.configured?"mid":"");
   $("#tgst").textContent=up?"Running"+(t.username?" – @"+t.username:""):t.configured?(t.state||"starting"):"Not set up yet";

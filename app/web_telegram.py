@@ -64,6 +64,7 @@ def _hb_payload(iid):
 HEARTBEAT = HB.Heartbeat(OWNER.issued, OWNER.issued.cloud_url, _hb_payload)
 
 
+
 def tg_brief(cos, when):
     """Daily brief blocks for a person's companies (names exactly as in Tally)."""
     ls = {c["id"]: c.get("last_sync") for c in WH.companies()}
@@ -96,6 +97,45 @@ TG = TGB.TelegramBot(ACCESS, TG_TOKENS, tg_ask, tg_companies, samples=tg_samples
                      admin={"status": mis_status, "remove_company": remove_company,
                             "companies": lambda: [{"id": c["id"], "name": c["name"]} for c in WH.companies()]}, brief=tg_brief)
 
+# P3-2: Telegram mode "own" (the owner's own bot, as before) or "relay" (one AiFyn bot through the cloud relay).
+import json as _json  # noqa: E402
+import relay_client as RC  # noqa: E402
+MODE_FILE = os.path.join(DATA, "telegram_mode.json")
+RELAY = RC.RelayApi(OWNER.issued, OWNER.issued.cloud_url, on_link=lambda ev: RC.bind_link(TG, ACCESS, ev))
+
+
+class _RelayTokens:
+    """Stands in for the token store in relay mode (the AiFyn bot's token lives in the cloud)."""
+    def get(self):
+        return "relay" if RELAY.ready()[0] else ""
+
+    def source(self):
+        return "AiFyn bot (relay)"
+
+
+_OWN = {"api": TG.api, "tokens": TG.tokens}
+
+
+def telegram_mode():
+    try:
+        with open(MODE_FILE, encoding="utf-8") as f:
+            m = _json.load(f).get("mode")
+    except (OSError, ValueError):
+        m = None
+    return m if m in ("own", "relay") else "own"
+
+
+def apply_telegram_mode(mode=None):
+    mode = mode or telegram_mode()
+    if mode == "relay":
+        TG.api, TG.tokens, TG.consent_feature = RELAY, _RelayTokens(), "relay"
+    else:
+        TG.api, TG.tokens, TG.consent_feature = _OWN["api"], _OWN["tokens"], "telegram"
+    return mode
+
+
+apply_telegram_mode()
+
 
 def telegram_post(path, d):
     if path == "token":
@@ -107,6 +147,26 @@ def telegram_post(path, d):
         return {"ok": True, "saved": True, "test": r, "consent": consent.allowed("telegram")}
     if path == "test":
         return TG.test_token(d.get("token"))
+    if path == "mode":                        # P3-2: own bot or AiFyn bot (relay)
+        m = d.get("mode")
+        if m not in ("own", "relay"):
+            raise ValueError("mode must be own or relay")
+        if m == "relay" and d.get("consent"):
+            consent.default().grant("relay")
+        with open(MODE_FILE, "w", encoding="utf-8") as f:
+            _json.dump({"mode": m}, f)
+        apply_telegram_mode(m)
+        TG.restart()
+        ok, why = RELAY.ready() if m == "relay" else (True, "")
+        return {"ok": True, "mode": m, "ready": ok, "why": why}
+    if path == "relay-link":                  # P3-2: a person's link to the AiFyn bot (t.me/...?start=...)
+        if telegram_mode() != "relay":
+            raise ValueError("Switch Telegram to the AiFyn bot (relay) first.")
+        try:
+            r = RELAY.link_code(int(d.get("id") or 0))
+        except TGB.TgError as ex:
+            raise ValueError(ex.desc)
+        return {"ok": True, "link": r.get("link") or "", "code": r.get("code"), "expires_in": r.get("expires_in")}
     if path == "remove":
         TG_TOKENS.clear()
         TG.restart()

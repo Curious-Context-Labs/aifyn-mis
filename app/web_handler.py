@@ -19,7 +19,7 @@ from web_mgmt import (STOCK_FETCH, mgmt_api, mgmt_bs, mgmt_forecast, mgmt_foreca
     mgmt_ratios_v2, mgmt_stock, stock_post)
 from web_voice import voice_status, voice_transcribe
 from web_people import ACCESS, _co_list, access_companies, access_post, access_state, answer_text
-from web_telegram import OWNER, TG, telegram_post
+from web_telegram import OWNER, RELAY, TG, telegram_mode, telegram_post
 from web_owner import (FIRST_RUN_REDIRECT, consent_banner, first_run_needed, licence_banner, owner_post,
     owner_public)
 from web_sync import companies_remove_post, tally_companies
@@ -105,7 +105,10 @@ class Routes:
             if u.path in ("/telegram-setup", "/telegram-setup/"):
                 return self._send(200, licence_banner(open(os.path.join(HERE, "telegram_setup.html"), encoding="utf-8").read()), "text/html; charset=utf-8")
             if u.path == "/api/telegram/status":
-                return self._json(TG.status())
+                st = dict(TG.status(), mode=telegram_mode())
+                if st["mode"] == "relay":         # P3-2: why the AiFyn bot is not answering yet, if it isn't
+                    st["relay_why"] = RELAY.ready()[1]
+                return self._json(st)
             if u.path in ("/owner-setup", "/owner-setup/", "/setup"):
                 return self._send(200, licence_banner(open(os.path.join(HERE, "owner_setup.html"), encoding="utf-8").read()), "text/html; charset=utf-8")
             if u.path in ("/sheet-guide", "/sheet-guide/"):
