@@ -81,6 +81,9 @@ def access_post(path, d):
     if path == "delete":
         ACCESS.delete(pid); return {"ok": True}
     if path == "settings":
+        if d.get("consent"):                  # the tick box next to Save (P2-2)
+            import consent
+            consent.default().grant("whatsapp")
         r = WA_SET.update(d)
         BOT.brand = _brand()
         return {"ok": True, "settings": r}

@@ -30,6 +30,7 @@ from web_dashboard import aging_api, attention, meta, overview
 from web_mgmt import mgmt_api, mgmt_forecast, mgmt_ratios
 from web_people import CHANNEL, TUNNEL, WA_SET
 from web_telegram import OWNER, TG
+from web_owner import consent_startup
 from web_handler import Handler
 try:                                  # FastAPI + uvicorn (WORKPLAN P1-3); the old server stays behind --legacy-server
     from web_app import FastServer
@@ -186,6 +187,10 @@ def main():
             ENGINE.run_async("full")
         else:
             print("[mis] full re-sync requested but Tally is not reachable on port", CFG["tally_default_port"], flush=True)
+    try:
+        consent_startup()                      # P2-2: features already on before consent existed keep working
+    except Exception as ex:
+        print("[mis] consent check:", ex, flush=True)
     try:
         wcfg = WA_SET.load()
         wp = CHANNEL.start(int(wcfg.get("webhook_port") or 8767))

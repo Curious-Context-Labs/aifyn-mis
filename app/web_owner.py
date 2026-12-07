@@ -1,9 +1,12 @@
 # -*- coding: utf-8 -*-
 """Owner settings routes and the licence banner.
 Moved from mis.py unchanged (WORKPLAN P1-2)."""
+import json
+import os
 import re
-from web_core import CALC, WH
-from web_people import ACCESS
+import consent
+from web_core import CALC, CFG, ENGINE, HERE, WH
+from web_people import ACCESS, WA_SET
 from web_telegram import OWNER, TG
 
 
@@ -14,6 +17,7 @@ def owner_public():
             "owner_names": list(s.get("owner_names") or []),
             "calc": CALC.public(WH.companies()),
             "calc_companies": [{"id": c["id"], "name": c["name"]} for c in WH.companies()],
+            "consent": consent.default().public(), "tally_port": CFG.get("tally_default_port"),
             "telegram": {"username": TG.st.get("username", ""), "running": TG.status().get("running")}}
 
 
@@ -24,6 +28,8 @@ def owner_post(path, d):
             ACCESS.note("owner Telegram id changed", "", (), True)
         return {"ok": ok, "message": msg, "settings": owner_public()}
     if path == "sheet":
+        if d.get("consent"):                # the tick box next to Save (P2-2)
+            consent.default().grant("sheet")
         ok, msg = OWNER.set_sheet(d.get("url"), d.get("secret"), d.get("enabled"), clear=bool(d.get("clear")))
         return {"ok": ok, "message": msg, "settings": owner_public()}
     if path == "sheet-test":
@@ -64,10 +70,77 @@ def owner_post(path, d):
     if path == "calc":                  # P2-1 "How figures are worked out": install-wide or one company
         CALC.save(d.get("values") or {}, d.get("company_id"))
         return {"ok": True, "settings": owner_public()}
+    if path == "consent":               # P2-2: the tick boxes (Owner settings, or the /v2 banner)
+        consent.default().set({k: bool(v) for k, v in (d.get("choices") or {}).items()})
+        return {"ok": True, "settings": owner_public()}
+    if path == "first-run":             # P2-2: first-run setup page
+        return first_run_save(d)
     if path == "names":
         OWNER.update(lambda s: s.__setitem__("hide_names", bool(d.get("on"))))
         return {"ok": True, "settings": owner_public()}
     raise ValueError("unknown action")
+
+
+def first_run_needed():
+    """A fresh install: no consent file yet and no books (WORKPLAN P2-2)."""
+    return not consent.default().exists() and not WH.companies()
+
+
+def consent_startup():
+    """First start after the update on an install that already has books (or a feature switched on): features
+    that were already on keep working; the owner is asked once on /v2 to confirm the tick boxes."""
+    if consent.default().exists():
+        return False
+    sheet = OWNER.load().get("sheet") or {}
+    enabled = {"telegram": TG.configured(), "whatsapp": bool(WA_SET.load().get("enabled")),
+               "sheet": bool(sheet.get("enabled") and sheet.get("url"))}
+    if WH.companies() or any(enabled.values()):
+        return consent.default().adopt_existing(enabled)
+    return False
+
+
+def first_run_save(d):
+    """Owner's name(s), Tally port and one tick box per feature that sends anything off the PC."""
+    port = d.get("tally_port")
+    if port not in (None, ""):
+        port = int(port)
+        if not 1 <= port <= 65535:
+            raise ValueError("Tally port must be a number from 1 to 65535")
+        p = os.path.join(HERE, "config.json")
+        try:
+            with open(p, encoding="utf-8") as f:
+                cfg = json.load(f)
+        except (OSError, ValueError):
+            cfg = {}
+        cfg["tally_default_port"] = port
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=1)
+        CFG["tally_default_port"] = port
+        try:
+            ENGINE.client.url = f"http://{CFG.get('tally_default_host', 'localhost')}:{port}"
+        except AttributeError:
+            pass
+    if d.get("owner_names") is not None:
+        owner_post("owner-names", {"names": d.get("owner_names")})
+    choices = {k: bool((d.get("consent") or {}).get(k)) for k in consent.FEATURES}
+    consent.default().set(choices)
+    return {"ok": True, "settings": owner_public()}
+
+
+def consent_banner(html_text):
+    """Installs from before P2-2: ask the owner once to confirm what may leave this PC."""
+    if not consent.default().needs_confirm():
+        return html_text
+    note = ('<div id="mis-consent-note" style="position:sticky;top:0;z-index:99998;background:#fff4d6;color:#5a3d00;'
+            'padding:8px 14px;font:600 13px system-ui,sans-serif;text-align:center;border-bottom:1px solid #e8d49a">'
+            'New: please confirm what this tool may send off this computer – '
+            '<a href="/owner-setup#c-consent" style="color:inherit">open Owner settings → What leaves this PC</a>.</div>')
+    return re.sub(r"(<body[^>]*>)", lambda m: m.group(1) + note, html_text, count=1)
+
+
+FIRST_RUN_REDIRECT = ('<!doctype html><html><head><meta charset="utf-8"><title>Setup - MIS Tool by AiFyn</title>'
+                      '<meta http-equiv="refresh" content="0;url=/first-run"></head><body>'
+                      '<a href="/first-run">First-time setup</a></body></html>')
 
 
 def licence_banner(html_text):

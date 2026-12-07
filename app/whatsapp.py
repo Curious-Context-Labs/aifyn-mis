@@ -15,6 +15,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import consent
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -84,6 +85,8 @@ class Settings:
 
 # ------------------------------------------------------------------ Cloud API calls
 def _req(url, token, data=None, headers=None, method=None, timeout=30):
+    if not consent.allowed("whatsapp"):            # P2-2: nothing is sent without the owner's consent
+        raise RuntimeError("the owner has not ticked WhatsApp in Owner settings")
     h = {"Authorization": f"Bearer {token}"}
     h.update(headers or {})
     r = urllib.request.Request(url, data=data, headers=h, method=method)

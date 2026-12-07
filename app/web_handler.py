@@ -19,7 +19,8 @@ from web_mgmt import (STOCK_FETCH, mgmt_api, mgmt_bs, mgmt_forecast, mgmt_foreca
 from web_voice import voice_status, voice_transcribe
 from web_people import ACCESS, _co_list, access_companies, access_post, access_state, answer_text
 from web_telegram import OWNER, TG, telegram_post
-from web_owner import licence_banner, owner_post, owner_public
+from web_owner import (FIRST_RUN_REDIRECT, consent_banner, first_run_needed, licence_banner, owner_post,
+    owner_public)
 from web_sync import companies_remove_post, tally_companies
 
 
@@ -87,7 +88,11 @@ class Routes:
             if u.path in ("/", "/index.html"):
                 return self._send(200, licence_banner(open(os.path.join(HERE, "mis_dashboard.html"), encoding="utf-8").read()), "text/html; charset=utf-8")
             if u.path in ("/v2", "/v2/", "/new"):
-                return self._send(200, licence_banner(open(os.path.join(HERE, "mis_dashboard_v2.html"), encoding="utf-8").read()), "text/html; charset=utf-8")
+                if first_run_needed():          # P2-2: a fresh install goes to the first-run setup page
+                    return self._send(200, FIRST_RUN_REDIRECT, "text/html; charset=utf-8")
+                return self._send(200, consent_banner(licence_banner(open(os.path.join(HERE, "mis_dashboard_v2.html"), encoding="utf-8").read())), "text/html; charset=utf-8")
+            if u.path in ("/first-run", "/first-run/"):
+                return self._send(200, open(os.path.join(HERE, "first_run.html"), encoding="utf-8").read(), "text/html; charset=utf-8")
             if u.path == "/api/version":
                 return self._json({"app": APP_ID, "folder": HERE, "pid": os.getpid()})
             if u.path in ("/companies", "/companies/"):

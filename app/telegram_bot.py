@@ -33,6 +33,7 @@ import urllib.request
 import uuid
 
 import access as AC
+import consent
 import ops as OPS
 from mis_engine import inr, inr_full, inr_unit, amount_unit   # one money format: crore / lakh, never Cr / L / K
 
@@ -142,6 +143,9 @@ class Api:
         tok = token or self.token_fn()
         if not tok:
             raise TgError(0, "no token")
+        # P2-2: nothing is sent without the owner's consent (getMe only checks a token and sends no business data)
+        if method != "getMe" and not consent.allowed("telegram"):
+            raise TgError(0, "the owner has not ticked Telegram in Owner settings")
         if files:
             body, ctype = _multipart(params or {}, files)
         else:
@@ -162,6 +166,8 @@ class Api:
 
     def download(self, file_path, timeout=60):
         tok = self.token_fn()
+        if not consent.allowed("telegram"):
+            raise TgError(0, "the owner has not ticked Telegram in Owner settings")
         url = f"{self.base_fn().rstrip('/')}/file/bot{tok}/{urllib.parse.quote(file_path)}"
         with urllib.request.urlopen(url, timeout=timeout) as r:
             return r.read(MAX_VOICE_BYTES + 1)
@@ -911,6 +917,11 @@ class TelegramBot:
                 tok = self.tokens.get()
                 if not tok:
                     self.st["state"] = "no token"
+                    self._sleep(5)
+                    continue
+                if not consent.allowed("telegram"):           # P2-2: waits (sends nothing) until the box is ticked
+                    self.st["state"] = "waiting for the owner's consent (Owner settings)"
+                    self._tok_seen = None
                     self._sleep(5)
                     continue
                 if tok != self._tok_seen:

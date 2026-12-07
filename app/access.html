@@ -192,9 +192,10 @@ function renderW(){const s=ST.settings,t=ST.tunnel;const con=s.connected;
     <div class="row2">${field("business_number","WhatsApp number people should message",0,"+91 …")}${field("brand","Name shown in replies",0,"MIS Tool")}</div>
     <details style="margin-bottom:12px"><summary class="small">Advanced: fixed web address</summary><div class="row2" style="margin-top:10px">${field("tunnel_token","Fixed tunnel token (Cloudflare)",1,"optional")}${field("public_url","Fixed address (https://…)",0,"optional")}</div></details>
     <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="w_enabled" ${s.enabled?"checked":""}> Answer WhatsApp messages (turn off to pause)</label>
+    <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px"><input type="checkbox" id="w_consent"> I agree: questions and answers (figures, party names) go through Meta's WhatsApp servers (graph.facebook.com) to the phones I connect. (Already ticked? See Owner settings → What leaves this PC.)</label>
     <button class="btn pri" id="wsave">Save</button> <span class="muted small" id="wsaved"></span>`+tun+
     `<div class="muted small" style="margin-top:12px">Received ${ST.channel.received} · sent ${ST.channel.sent}${ST.channel.errors?` · ${ST.channel.errors} could not be sent (${esc(ST.channel.last_error)})`:""} · voice notes: ${ST.voice?"understood on this PC":"people are asked to type"}</div>`;
-  $("#wsave").onclick=async()=>{const d={enabled:$("#w_enabled").checked};["token","phone_number_id","app_secret","business_number","brand","tunnel_token","public_url"].forEach(k=>d[k]=$("#w_"+k).value);
+  $("#wsave").onclick=async()=>{const d={enabled:$("#w_enabled").checked,consent:$("#w_consent").checked};["token","phone_number_id","app_secret","business_number","brand","tunnel_token","public_url"].forEach(k=>d[k]=$("#w_"+k).value);
     const r=await post("settings",d);$("#wsaved").textContent=r.ok?"Saved on this computer.":r.error;loadState()};
   $("#cpvt").onclick=e=>copy(s.verify_token,e.target);
   if($("#cpurl"))$("#cpurl").onclick=e=>copy($("#wurl").textContent,e.target);

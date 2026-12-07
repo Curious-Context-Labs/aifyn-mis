@@ -17,6 +17,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import consent
 
 DEFAULTS = {
     "owner_ids": [],
@@ -328,6 +329,8 @@ class Ops:
         s = self.load()["sheet"]
         if not (s.get("url") and s.get("secret")):
             return False, "not set up"
+        if not consent.allowed("sheet"):          # P2-2: nothing is sent without the owner's consent
+            return False, "not ticked in Owner settings (what is sent off this PC)"
         v = version or self.script_version or SHEET_VERSION
         hdr = SHEET_COLS_V1 if v == 1 else SHEET_COLS_V2 if v == 2 else SHEET_COLS
         payload = {"secret": s["secret"], "header": hdr, "rows": rows, "version": min(v, SHEET_VERSION), "action": action}

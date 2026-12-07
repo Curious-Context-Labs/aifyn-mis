@@ -651,7 +651,8 @@ try:
     check("item7:Activity card has Load older + last 6 hours", 'id="logmore"' in page and "last 6 hours" in page)
     # the PC today runs the OLD script (v1); the MIS must keep working with it until the owner updates the script
     SH = Sheet("s3cret-for-tests-only", script=os.path.join(HERE, "sheet_backup_script_v1.gs"))
-    r = jpost("/api/owner/sheet", {"url": SH.url, "secret": "wrong-secret-xx", "enabled": True})
+    r = jpost("/api/owner/sheet", {"url": SH.url, "secret": "wrong-secret-xx", "enabled": True,
+                                       "consent": True})   # P2-2: the tick box next to Save
     check("item7:sheet settings saved", r.get("ok"), r)
     r = jpost("/api/owner/sheet-test", {})
     check("item7:wrong secret -> test row refused with a clear message", not r.get("ok") and "secret" in (r.get("message") or ""), r)
@@ -860,6 +861,8 @@ try:
     bdir = os.path.join(WORK, "brief"); os.makedirs(bdir)
     acc = AC.Access(os.path.join(bdir, "access.db"))
     opsb = OPS.Ops(bdir, acc)
+    import consent                    # P2-2: the in-process bot sends only with the owner's consent, as in the app
+    consent.use(os.path.join(bdir, "consent.json")).set({"telegram": True})
 
     class Tok:
         def get(self): return TOKEN

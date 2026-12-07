@@ -3,6 +3,7 @@
 Moved from mis.py unchanged (WORKPLAN P1-2)."""
 import datetime as dt
 import os
+import consent
 import ops as OPS
 import qa3
 import telegram_bot as TGB
@@ -79,10 +80,12 @@ TG = TGB.TelegramBot(ACCESS, TG_TOKENS, tg_ask, tg_companies, samples=tg_samples
 
 def telegram_post(path, d):
     if path == "token":
+        if d.get("consent"):                  # the tick box next to Save (P2-2)
+            consent.default().grant("telegram")
         TG_TOKENS.save(d.get("token"))
         r = TG.test_token()
         TG.restart()
-        return {"ok": True, "saved": True, "test": r}
+        return {"ok": True, "saved": True, "test": r, "consent": consent.allowed("telegram")}
     if path == "test":
         return TG.test_token(d.get("token"))
     if path == "remove":

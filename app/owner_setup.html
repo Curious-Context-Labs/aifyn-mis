@@ -34,6 +34,11 @@ ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
 <h1>Owner settings</h1>
 <p class="sub">Settings kept only on this computer (<code>app\data\owner_settings.json</code>). Nothing here is sent anywhere, except the activity rows you choose to back up to your own Google Sheet.</p>
 
+<div class="card" id="c-consent"><h2>What leaves this PC</h2>
+<p class="muted small" style="margin-top:0">Each feature below sends something off this computer. Nothing is sent for a feature that is not ticked; untick one to stop it at once.</p>
+<div id="cboxes"></div>
+<div class="row"><button class="btn pri" id="cnsave">Save choices</button></div><div class="msg" id="cnmsg"></div></div>
+
 <div class="card" id="c-lic"><h2>Licence</h2><div class="st" id="lic"><span>State</span><b>…</b></div>
 <p class="muted small">Switched by the owner from Telegram: <code>/licence off</code>, <code>/licence on</code> or <code>/licence until 2027-03-31</code>. When paused, the bot replies “service paused, contact administrator” and the dashboard shows a notice. No data is deleted.</p></div>
 
@@ -69,6 +74,7 @@ ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
 <label class="f" for="surl">Web app address (ends with /exec)</label><div class="row"><input type="password" id="surl" class="wide" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></div>
 <label class="f" for="ssec">Shared secret (the same text you put in the script)</label><div class="row"><input type="password" id="ssec" class="wide" placeholder="leave empty to keep the saved one" autocomplete="off" spellcheck="false"></div>
 <label class="row small" style="gap:8px"><input type="checkbox" id="sen"> Back up continuously</label>
+<label class="row small" style="gap:8px"><input type="checkbox" id="scons"> I agree: the activity log (who asked what, the answer, time) is copied to my own Google Sheet.</label>
 <div class="row"><button class="btn pri" id="ssave">Save</button><button class="btn" id="stest">Send test row</button><button class="btn" id="snow">Send pending rows now</button><button class="btn" id="sclear">Forget address and secret</button></div>
 <div class="msg" id="smsg"></div>
 <div class="row" style="margin-top:14px;border-top:1px solid var(--line,#E6E2DA);padding-top:12px"><button class="btn" id="srebuild">Rebuild Sheet from MIS log</button>
@@ -94,7 +100,15 @@ function draw(){const L=S.licence;
     `<span>Web app</span><b>${b.url_set?"saved":"–"}</b><span>Secret</span><b>${b.secret_set?"saved (hidden)":"–"}</b>`+
     `<span>Rows waiting</span><b>${b.pending??"–"}</b>`+(b.last_ok?`<span>Last sent</span><b>${esc(b.last_ok.replace("T"," "))}</b>`:"")+
     (b.last_error?`<span>Last problem</span><b class="muted">${esc(b.last_error)} ${esc((b.last_error_at||"").replace("T"," "))}</b>`:"");
-  $("#sen").checked=!!b.enabled;drawCalc()}
+  $("#sen").checked=!!b.enabled;drawCalc();drawConsent()}
+let consDirty=false;
+function drawConsent(){const C=S.consent;if(!C||consDirty)return;
+  const sc=C.features.find(f=>f.key==="sheet");$("#scons").checked=!!(sc&&sc.granted);
+  $("#cboxes").innerHTML=C.features.map(f=>`<label class="row small" style="gap:10px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" data-k="${f.key}" ${f.granted?"checked":""} style="margin-top:3px"><span><b>${esc(f.label)}</b><br><span class="muted">${esc(f.text)}</span></span></label>`).join("")+
+    (C.confirmed?"":`<div class="small" style="color:var(--amb);margin-top:6px">Please look at these once and press “Save choices”. Features that were already on before this update are ticked.</div>`)}
+$("#cboxes").onchange=()=>{consDirty=true};
+$("#cnsave").onclick=async()=>{const choices={};document.querySelectorAll("#cboxes [data-k]").forEach(e=>{choices[e.dataset.k]=e.checked});
+  const r=await post("consent",{choices});say("#cnmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){consDirty=false;S=r.settings;draw()}};
 const CNAME={excluding:"Excluding GST",including:"Including GST",fifo:"FIFO (oldest bills first)",bill_wise:"Bill-wise (as matched in the books)",netted:"Netted off sales / purchases",separate:"Shown on their own line"};
 const MON=["","January","February","March","April","May","June","July","August","September","October","November","December"];
 let calcDirty=false;
@@ -121,7 +135,7 @@ $("#bsave").onclick=async()=>{const r=await post("brief",{default:$("#bdef").val
 $("#rsave").onclick=async()=>{const r=await post("retention",{days:+$("#ret").value});say("#rmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
 $("#onsave").onclick=async()=>{const r=await post("owner-names",{names:$("#onames").value});say("#rmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
 $("#names").onchange=async()=>{const r=await post("names",{on:$("#names").checked});say("#rmsg",r.ok?"Saved.":r.error,r.ok)};
-$("#ssave").onclick=async()=>{const r=await post("sheet",{url:$("#surl").value.trim(),secret:$("#ssec").value.trim(),enabled:$("#sen").checked});
+$("#ssave").onclick=async()=>{const r=await post("sheet",{url:$("#surl").value.trim(),secret:$("#ssec").value.trim(),enabled:$("#sen").checked,consent:$("#scons").checked});
   say("#smsg",r.message||r.error,r.ok);if(r.ok){$("#surl").value="";$("#ssec").value=""}if(r.settings){S=r.settings;draw()}};
 $("#stest").onclick=async()=>{$("#stest").disabled=true;try{const r=await post("sheet-test");say("#smsg",r.ok?"Test row sent – check your Sheet.":"Test failed: "+(r.message||r.error),r.ok)}finally{$("#stest").disabled=false;load()}};
 $("#srebuild").onclick=async()=>{

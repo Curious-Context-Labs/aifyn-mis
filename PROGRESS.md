@@ -26,7 +26,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | PR #1 (Phase 0–1) | merged to `main` 6 Dec 2026 (86ee621) |
 | P2-0 Housekeeping | done (7 Dec 2026) |
 | P2-1 Calculation settings | done (7 Dec 2026): 3 wired, 3 stored as "coming soon" |
-| P2-2 … P5-2 | not started; see WORKPLAN.md |
+| P2-2 First-run setup and consent | done (7 Dec 2026) |
+| P2-3 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -37,6 +38,32 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-2 First-run setup with consent tick boxes (scheduled run)
+
+- New `app/consent.py`: `data/consent.json` = `{"features": {f: {"granted", "at", "text_version"}}, "confirmed"}`;
+  7 features (telegram, relay, whatsapp, sheet, ai, heartbeat, updates), each with a plain-words text of what leaves
+  the PC and where. `consent.allowed(f)` is checked right before sending: `telegram_bot.Api.call` (every method
+  except `getMe`, which only checks a token) and `Api.download`, the bot's polling loop (waits with state "waiting for
+  the owner's consent" instead of polling), `whatsapp._req`, `ops.Ops.post` (Sheet). Relay/AI/heartbeat/updates
+  don't exist yet; their tasks will call `allowed()`.
+- **Fresh install** (no consent file, no books): `/v2` answers a tiny page that redirects to **`/first-run`**:
+  owner's name(s), Tally port (saved to `config.json` and the running sync client), one tick box per feature
+  (`POST /api/owner/first-run`).
+- **Existing installs**: on first start (`mis.main` → `web_owner.consent_startup`) features already on (Telegram
+  token, WhatsApp enabled, Sheet enabled with an address) are written as granted with `text_version` 0 and
+  `confirmed: false`; `/v2` shows a banner linking to Owner settings → **What leaves this PC** (new card with all
+  boxes; "Save choices" confirms and removes the banner). Unticking stops a feature at once.
+- **New switch-ons need the tick**: Telegram setup page, the Sheet card and the WhatsApp form have an "I agree: …"
+  box; the POSTs take `consent: true` (`/api/telegram/token`, `/api/owner/sheet`, `/api/access/settings`).
+- **Behaviour change (on purpose, this task):** saving a Telegram token / switching on the Sheet without the tick no
+  longer sends anything. Tests adjusted accordingly, nothing weakened: `test_telegram` saves the token with
+  `consent: true`; `test_night` switches the Sheet on with `consent: true` and gives its in-process brief bot a
+  consent file. New `_tests/test_consent.py` (unit: refuse without consent for Telegram/WhatsApp/Sheet, grant then
+  withdraw, existing install adopted once; app: fresh copy → `/first-run` → saved; copy with books + env token →
+  bot polls, banner, withdrawing stops polling, Sheet without tick sends nothing). Checked pages in a browser.
+
+**Tests:** full command 24/24 files exit 0; snapshots 87 passed.
 
 ## 2026-12-07 UTC – P2-1 Per-client calculation settings (scheduled run)
 
