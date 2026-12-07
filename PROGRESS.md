@@ -60,7 +60,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P4-4 AI query service (cloud) | done (7 Dec 2026); no Anthropic key yet (fake client in tests) |
 | P4-5 Wire AI into Q&A | done (7 Dec 2026); off unless ticked + licence + cloud |
 | P4-6 Most-asked report | done (7 Dec 2026) |
-| P5-1, P5-2 | not started; see WORKPLAN.md |
+| P5-1 App sync through connectors | done (7 Dec 2026): thin (engine reached through the connector; runner still in the Tally engine) |
+| P5-2 Office-network access | not started |
 
 ## Blocked / questions
 
@@ -73,6 +74,21 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P5-1 App sync through connectors (scheduled run)
+
+- `web_core`: `CONNECTOR = TallyConnector(WH, CFG, log=...)` and `ENGINE = CONNECTOR.engine` (the same SyncEngine
+  object, so status, queue, `run_async`, `start_auto`, `client`, `stop_flag` are untouched). The Companies page
+  (`web_sync.tally_companies`) now lists books through `CONNECTOR.discover()`. Dropped the now-unused
+  `import tally_sync as S` from web_core (the module is still loaded through the connector).
+- New `_tests/test_app_connector.py` (temp data folder via AIFYN_DATA_DIR): ENGINE is the connector's engine;
+  the Companies page goes through discover.
+- **Kept deliberately thin:** the background runner (`run_async` kinds auto/items/backfill/full/deep, `start_auto`)
+  still lives in the Tally engine and calls Tally-specific steps (`backfill(new_only=True)`, `refill_items`). A
+  second source (e.g. Marg) will need that runner moved into a generic one driving `full/incremental/reconcile`;
+  not done now because it would change sync behaviour the snapshot/sync tests can't fully cover without real Tally.
+
+**Tests:** full command 35/35 files exit 0; snapshots 87 passed; cloud 43 passed.
 
 ## 2026-12-07 UTC – P4-6 Most-asked report (scheduled run)
 

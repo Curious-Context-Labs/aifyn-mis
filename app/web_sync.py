@@ -2,7 +2,7 @@
 """Sync control / Companies page: companies in Tally, remove a company.
 Moved from mis.py unchanged (WORKPLAN P1-2)."""
 import os
-from web_core import CFG, ENGINE, WH, tally_reachable
+from web_core import CFG, CONNECTOR, ENGINE, WH, tally_reachable
 from web_telegram import remove_company
 
 
@@ -29,7 +29,7 @@ def tally_companies():
     out, err = [], ""
     if tally_reachable():
         try:
-            live = ENGINE.companies_in_tally()
+            live = CONNECTOR.discover()
         except Exception as ex:
             live, err = [], f"{type(ex).__name__}: {ex}"
     else:

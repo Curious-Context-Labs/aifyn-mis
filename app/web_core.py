@@ -10,7 +10,6 @@ import calc_settings as CS
 import mgmt as MG
 import qa3
 import ratios as RA
-import tally_sync as S
 import ux as UXmod
 import warehouse as W
 
@@ -75,7 +74,11 @@ RAT = RA.Ratios(MGM)
 UXM = UXmod.UX(AN, MGM, RAT, WH); UXM.names = CFG.get("company_display_names")
 import parties as PTmod
 PTY = PTmod.Parties(AN, MGM, UXM)
-ENGINE = S.SyncEngine(WH, CFG, log=lambda m: print("[sync]", m, flush=True))
+# P5-1: the app syncs through the connector contract (connectors/base.py). ENGINE is the Tally connector's own
+# engine (same object), so its status, queue, background runner and client stay exactly as before.
+from connectors.tally import TallyConnector  # noqa: E402
+CONNECTOR = TallyConnector(WH, CFG, log=lambda m: print("[sync]", m, flush=True))
+ENGINE = CONNECTOR.engine
 
 
 def today():
