@@ -1,12 +1,25 @@
 # Progress log
 
-RUN ACTIVE since 2026-12-07 08:37 UTC
-
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
-## Handoff (end of the 7 Dec 2026 04:37–05:5x UTC run)
+## Handoff (end of the 7 Dec 2026 08:37–09:xx UTC run)
+
+- **Done this run:** P2-9 part (a) only: `app/_tests/test_fastapi_server.py` pins, on the FastAPI server alone,
+  everything that only `test_server_parity.py` checked (pages, headers, 403/404 bodies, localhost guard, admin POSTs
+  without X-MIS, body limits, chunked / oversized / bad Content-Length, 204 instead of 500, 501 for other methods,
+  no /docs). Nothing removed yet.
+- **Still waiting:** P2-8 – GitHub Actions still refuses to start jobs (billing; checked 08:4x UTC: "recent account
+  payments have failed or your spending limit needs to be increased"). P2-9 parts (b)–(d) wait for P2-8.
+- **Next step:** once CI runs: read the `windows installer` job log of the latest `dev` run and fix what fails
+  (P2-8). Then P2-9 (b) delete the standard-library fallback, `MisServer`/`Handler` serving and `--legacy-server`,
+  and the `MIS_SNAPSHOT_SERVER=legacy` switch; (c) delete `test_server_parity.py` (its checks now live in
+  `test_fastapi_server.py`); (d) make `OPEN MIS.bat` print a clear message when FastAPI is missing (README already
+  documents the pip pins).
+- **No other WORKPLAN task is open.**
+
+## Earlier handoff (end of the 7 Dec 2026 04:37–05:5x UTC run)
 
 - **Done this run:** P4-2, P4-3, P4-4, P4-5, P4-6, P5-1, P5-2 (entries below). Every WORKPLAN task is now done
   except the two that depend on CI.
@@ -67,7 +80,7 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-6 Heartbeat | done (7 Dec 2026) |
 | P2-7 Signed updates with rollback | done (7 Dec 2026); placeholder public key |
 | P2-8 Windows installer | partial (7 Dec 2026): written and the portable parts tested; CI build + smoke test not yet run (CI billing) |
-| P2-9 Remove the built-in server | waiting for P2-8's CI verification (installer must bundle FastAPI first) |
+| P2-9 Remove the built-in server | partial (7 Dec 2026): (a) FastAPI-only tests done; removal waits for P2-8's CI verification |
 | P3-1 Relay in the cloud (Telegram) | done (7 Dec 2026) |
 | P3-2 PC relay client | done (7 Dec 2026) |
 | P3-3 Voice notes via the relay | done (7 Dec 2026): transcription on the PC |
@@ -92,6 +105,24 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-9 part (a): FastAPI-only server tests (scheduled run)
+
+**Why only part (a):** P2-9 removes the old server, which is only safe once the installer bundles FastAPI (P2-8),
+and P2-8 can't be verified while GitHub Actions is blocked by billing. Part (a) (port everything only the parity
+test covered into FastAPI-only tests) does not depend on that, so it is done now; nothing is removed.
+
+**What changed:** new `app/_tests/test_fastapi_server.py` (12 tests). It starts only `web_app.FastServer` on the
+synthetic books and asserts fixed values that both servers answered today: every page (200, content type,
+`no-store`, `nosniff`, exact Content-Length, no `Server` header, alias pages identical), API reads (200 JSON, the two
+validation errors, a raising route → 200 error JSON), 404 `not found` bodies (incl. `/v2/../companies`), no
+`/docs`/`/redoc`/`/openapi.json`, localhost guard (foreign Host → 403 for GET and POST), admin POSTs without `X-MIS`
+→ 403 and the unknown-action replies, `body_limit` per route, oversized and chunked bodies answered at once,
+non-numeric Content-Length → 4xx, route raising / sending nothing → 204, PUT/DELETE/OPTIONS/PATCH → 501 with no CORS
+header. No app code changed; no snapshot changed. The full test command's glob picks the file up.
+
+**Tests (local, Linux):** baseline 36/36 files exit 0, snapshots 87 passed, cloud 43 passed.
+After: **37/37 files exit 0** (36 + the new file), snapshots **87 passed**, cloud **43 passed**. CI not run (billing).
 
 ## 2026-12-07 UTC – P5-2 Office-network access (scheduled run)
 
