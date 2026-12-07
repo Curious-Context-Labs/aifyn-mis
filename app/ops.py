@@ -18,6 +18,7 @@ import time
 import urllib.error
 import urllib.request
 import consent
+import outbound
 
 DEFAULTS = {
     "owner_ids": [],
@@ -339,7 +340,7 @@ class Ops:
         body = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(s["url"], data=body, headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:     # Apps Script answers via a redirect; urllib follows it
+            with outbound.urlopen("sheet", req, timeout=timeout) as resp:     # Apps Script answers via a redirect; urllib follows it
                 txt = resp.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             return False, f"HTTP {e.code}"

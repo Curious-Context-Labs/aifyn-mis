@@ -35,6 +35,7 @@ import uuid
 import access as AC
 import consent
 import ops as OPS
+import outbound
 from mis_engine import inr, inr_full, inr_unit, amount_unit   # one money format: crore / lakh, never Cr / L / K
 
 DEFAULT_API = "https://api.telegram.org"
@@ -152,7 +153,7 @@ class Api:
             body, ctype = json.dumps(params or {}).encode("utf-8"), "application/json"
         req = urllib.request.Request(self._url(method, tok), data=body, headers={"Content-Type": ctype})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with outbound.urlopen("telegram", req, timeout=timeout, check_consent=method != "getMe") as r:
                 d = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as ex:
             try:
@@ -169,7 +170,7 @@ class Api:
         if not consent.allowed("telegram"):
             raise TgError(0, "the owner has not ticked Telegram in Owner settings")
         url = f"{self.base_fn().rstrip('/')}/file/bot{tok}/{urllib.parse.quote(file_path)}"
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with outbound.urlopen("telegram", url, timeout=timeout) as r:
             return r.read(MAX_VOICE_BYTES + 1)
 
 

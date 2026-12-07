@@ -27,7 +27,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-0 Housekeeping | done (7 Dec 2026) |
 | P2-1 Calculation settings | done (7 Dec 2026): 3 wired, 3 stored as "coming soon" |
 | P2-2 First-run setup and consent | done (7 Dec 2026) |
-| P2-3 … P5-2 | not started; see WORKPLAN.md |
+| P2-3 Outbound registry and transparency page | done (7 Dec 2026) |
+| P2-4 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -38,6 +39,24 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-3 Outbound registry and transparency page (scheduled run)
+
+- New `app/outbound.py`: `DESTINATIONS` (telegram → api.telegram.org, whatsapp → graph.facebook.com, sheet →
+  script.google.com, ollama → this PC; name, host, what is sent, consent needed) and `outbound.urlopen(dest, req,
+  timeout, check_consent=True)`: unknown destination or unticked consent → `NotAllowed` before anything is sent.
+  Each call is logged as metadata only (time, destination, bytes out/in, ok or the error's class name) in a ring
+  buffer of 500; never URLs (Telegram URLs carry the token), bodies, names, amounts or numbers.
+- Routed through it: `telegram_bot.Api.call` / `download`, `whatsapp._req`, `ops.Ops.post` (Sheet), the optional
+  local Ollama calls in `mis_qa.py`. Telegram `getMe` (token check, no business data) skips the consent check.
+- New `/transparency` page + `/api/transparency` (destinations with allowed yes/no, consent state, recent calls),
+  linked from Owner settings → What leaves this PC.
+- New `_tests/test_outbound.py`: static scan fails if any app module other than `outbound.py` opens a connection
+  (allow-list with reasons: Tally connector modules, `connector_panel.py`, `mis.py` / `web_core.py` localhost/Tally
+  checks, `web_app.py` listening socket); refusals; metadata-only log (token, chat id, amount, party, URL absent);
+  ring buffer 500; failures logged; page renders.
+
+**Tests:** full command 25/25 files exit 0; snapshots 87 passed.
 
 ## 2026-12-07 UTC – P2-2 First-run setup with consent tick boxes (scheduled run)
 

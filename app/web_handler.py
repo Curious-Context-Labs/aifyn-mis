@@ -8,6 +8,7 @@ import time
 import traceback
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
+import outbound
 import qa3
 import telegram_bot as TGB
 import v2api as V2API
@@ -91,6 +92,10 @@ class Routes:
                 if first_run_needed():          # P2-2: a fresh install goes to the first-run setup page
                     return self._send(200, FIRST_RUN_REDIRECT, "text/html; charset=utf-8")
                 return self._send(200, consent_banner(licence_banner(open(os.path.join(HERE, "mis_dashboard_v2.html"), encoding="utf-8").read())), "text/html; charset=utf-8")
+            if u.path in ("/transparency", "/transparency/"):     # P2-3: what leaves this PC
+                return self._send(200, open(os.path.join(HERE, "transparency.html"), encoding="utf-8").read(), "text/html; charset=utf-8")
+            if u.path == "/api/transparency":
+                return self._json(outbound.public())
             if u.path in ("/first-run", "/first-run/"):
                 return self._send(200, open(os.path.join(HERE, "first_run.html"), encoding="utf-8").read(), "text/html; charset=utf-8")
             if u.path == "/api/version":

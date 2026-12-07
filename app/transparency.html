@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:">
+<meta name="referrer" content="no-referrer">
+<title>Transparency · MIS Tool by AiFyn</title>
+<style>
+:root{--bg:#F6F5F1;--ink:#121417;--ink2:#3F444D;--mut:#626872;--line:#E5E2DA;--acc:#0E7C5A;--accs:#E3F1EB;--red:#B83A27;--reds:#FBEAE6;--amb:#8A5A00;--ambs:#FBF1DC}
+*{box-sizing:border-box}html,body{margin:0}
+body{font-family:"Inter","Segoe UI Variable","Segoe UI",-apple-system,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit}button{cursor:pointer}
+.wrap{max-width:800px;margin:0 auto;padding:22px 24px 48px}
+.top{display:flex;align-items:center;gap:12px}
+.mark{width:32px;height:32px;border-radius:10px;background:var(--ink);color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px}
+.top a{color:var(--ink2);text-decoration:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:13px}
+.top a:first-of-type{margin-left:auto}
+h1{font-size:28px;letter-spacing:-.6px;margin:28px 0 6px;font-weight:700}
+h2{font-size:16px;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 20px;line-height:1.55}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin-bottom:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+label.f{display:block;font-size:12px;color:var(--mut);margin:6px 0 4px}
+input[type=password],input[type=text],input[type=number],select{min-width:200px;height:38px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff}
+input.wide{flex:1;min-width:260px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 15px;font-weight:600;font-size:13px;color:var(--ink)}
+.btn.pri{background:var(--ink);color:#fff;border-color:var(--ink)}.btn:disabled{opacity:.45;cursor:default}
+.msg{font-size:13px;min-height:18px;margin-top:6px}.ok{color:var(--acc)}.bad{color:var(--red)}
+.pill{display:inline-block;font-size:11.5px;font-weight:650;border-radius:999px;padding:3px 10px}
+.pill.g{background:var(--accs);color:var(--acc)}.pill.a{background:var(--ambs);color:var(--amb)}.pill.r{background:var(--reds);color:var(--red)}
+.muted{color:var(--mut)}.small{font-size:12px}code{background:#F3F1EC;border-radius:6px;padding:1px 6px}
+.st{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;font-size:13.5px}.st span:nth-child(odd){color:var(--mut)}
+ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:600;border-top:0}td.r,th.r{text-align:right}
+</style></head><body><div class="wrap">
+<div class="top"><div class="mark">MIS</div><b>MIS Tool by AiFyn</b><a href="/owner-setup">Owner settings</a><a href="/v2">Dashboard</a></div>
+<h1>What leaves this PC</h1>
+<p class="sub">Your books stay on this computer. These are the only places this tool may send anything to, what it sends, and whether you have allowed it. Change the tick boxes on <a href="/owner-setup#c-consent">Owner settings</a>.</p>
+<div class="card"><h2>Allowed destinations</h2><div style="overflow-x:auto"><table id="dest"></table></div></div>
+<div class="card"><h2>Recent calls</h2><p class="muted small" style="margin-top:0">The last 500 calls since the tool started: when, where, how much was sent and received. Never what was in them.</p>
+<div style="overflow-x:auto"><table id="calls"></table></div></div>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const kb=n=>n<1024?n+" B":(n/1024).toFixed(1)+" KB";
+async function load(){const T=await fetch("/api/transparency",{cache:"no-store"}).then(r=>r.json());
+  $("#dest").innerHTML=`<tr><th>Where</th><th>What is sent</th><th>Allowed</th></tr>`+T.destinations.map(d=>`<tr><td><b>${esc(d.name)}</b><br><span class="muted small">${esc(d.host)}</span></td><td>${esc(d.sends)}</td><td>${d.consent?(d.allowed?'<span class="pill g">Yes</span>':'<span class="pill a">No</span>'):'<span class="muted small">this PC only</span>'}</td></tr>`).join("");
+  $("#calls").innerHTML=T.calls.length?`<tr><th>When</th><th>Where</th><th class="r">Sent</th><th class="r">Received</th><th>Result</th></tr>`+T.calls.map(c=>`<tr><td>${esc(c.at.replace("T"," "))}</td><td>${esc(c.name)}</td><td class="r">${kb(c.bytes_out)}</td><td class="r">${kb(c.bytes_in)}</td><td>${c.ok?'<span class="pill g">ok</span>':`<span class="pill r">failed</span> <span class="muted small">${esc(c.error)}</span>`}</td></tr>`).join(""):`<tr><td class="muted">No calls yet.</td></tr>`}
+load();setInterval(load,10000);
+</script></body></html>

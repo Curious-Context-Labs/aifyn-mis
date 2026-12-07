@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 import consent
+import outbound
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -90,7 +91,7 @@ def _req(url, token, data=None, headers=None, method=None, timeout=30):
     h = {"Authorization": f"Bearer {token}"}
     h.update(headers or {})
     r = urllib.request.Request(url, data=data, headers=h, method=method)
-    with urllib.request.urlopen(r, timeout=timeout) as resp:
+    with outbound.urlopen("whatsapp", r, timeout=timeout) as resp:
         return resp.read()
 
 

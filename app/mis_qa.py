@@ -433,7 +433,8 @@ def ollama_status(cfg=None):
     _OLLAMA["checked"] = time.time()
     try:
         url = cfg.get("ollama_url", "http://127.0.0.1:11434")
-        with urllib.request.urlopen(url + "/api/tags", timeout=0.6) as r:
+        import outbound
+        with outbound.urlopen("ollama", url + "/api/tags", timeout=0.6) as r:
             tags = json.loads(r.read().decode("utf-8"))
         models = [m.get("name") for m in tags.get("models", []) if m.get("name")]
         want = cfg.get("ollama_model") or ""
@@ -465,7 +466,8 @@ def ollama_classify(q, cfg=None):
     try:
         req = urllib.request.Request(url + "/api/generate", data=body,
                                      headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=25) as r:
+        import outbound
+        with outbound.urlopen("ollama", req, timeout=25) as r:
             out = json.loads(r.read().decode("utf-8"))
         j = json.loads(out.get("response", "{}"))
         if j.get("intent") in INTENT_LIST:
