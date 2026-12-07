@@ -37,7 +37,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P3-1 Relay in the cloud (Telegram) | done (7 Dec 2026) |
 | P3-2 PC relay client | done (7 Dec 2026) |
 | P3-3 Voice notes via the relay | done (7 Dec 2026): transcription on the PC |
-| P3-4 … P5-2 | not started; see WORKPLAN.md |
+| P3-4 WhatsApp ready | done (7 Dec 2026); no account yet |
+| P4-1 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -48,6 +49,29 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P3-4 WhatsApp ready, no account yet (scheduled run)
+
+- `cloud/aifyn_cloud/whatsapp.py`: `GET /api/whatsapp/webhook` (verify handshake with `WHATSAPP_VERIFY_TOKEN`),
+  `POST` (checks `X-Hub-Signature-256` with `WHATSAPP_APP_SECRET`; 503 unset). `JOIN <code>` links the number via
+  the same link codes (`POST /api/relay/link-code` with `channel: whatsapp` returns `JOIN <code>` and a wa.me link
+  with `WHATSAPP_BUSINESS_NUMBER`); linked numbers' messages (text; audio with its bytes) go into the same
+  per-install queue; unknown numbers get the "send JOIN code" reply. Sending through `POST /api/relay/send` with
+  `channel: whatsapp`, methods text / image / brief, only to numbers linked to that install; Graph API sender
+  (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`). 24-hour window tracked per number: a proactive `brief` outside it
+  uses the template `WHATSAPP_TEMPLATE_DAILY_BRIEF` (language en) or answers "brief not sent: outside 24 h and no
+  template". Numbers are stored only as sha256 hashes (the plain number exists only in queued messages until the PC
+  acks them).
+- PC: `RelayApi` passes WhatsApp events to `whatsapp_handler` (the existing WhatsApp bot `web_people.BOT`, replies
+  via `wa_send`); link events bind the number with `access.try_link` (as typing the code). Covered by imports and the
+  full suite, **not** by an end-to-end PC test yet (cloud side is fully tested).
+- `docs/WHATSAPP_SETUP.md`: every step and cost (Meta business verification, WABA, number, system-user token, phone
+  number ID, app secret, webhook, template approval, per-conversation pricing) and the BSP alternative (what changes
+  in code). NEEDED_FROM_OWNER #9 lists each env value.
+- `cloud/tests/test_whatsapp.py` (fake Graph API): verify handshake, signature check, JOIN link, in/out incl.
+  voice, other install refused, only hashes after delivery, unknown number reply, template outside 24 h.
+
+**Tests:** full command 30/30 files exit 0; snapshots 87 passed; cloud 32 passed.
 
 ## 2026-12-07 UTC – P3-2 PC relay client and P3-3 voice notes via the relay (scheduled run)
 

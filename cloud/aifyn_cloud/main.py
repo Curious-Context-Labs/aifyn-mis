@@ -51,9 +51,13 @@ def create_app(store=None, today=None, clock=None, telegram=None, relay_wait=Non
     app.include_router(updates.router(store))
     from . import relay
     kw = {k: v for k, v in (("clock", clock), ("wait", relay_wait), ("sleep", sleep)) if v is not None}
-    rr = relay.router(store, install, telegram=telegram, whatsapp=whatsapp, **kw)
+    from .whatsapp import WhatsAppRelay
+    wa = WhatsAppRelay(store, sender=whatsapp, **({"clock": clock} if clock else {}))
+    rr = relay.router(store, install, telegram=telegram, whatsapp=wa, **kw)
+    wa.attach(rr.state)
     app.state.relay = rr.state
     app.include_router(rr)
+    app.include_router(wa.router())
     app.include_router(heartbeat.router(store, install, **({"clock": clock} if clock else {})))
 
     @app.get("/api/admin/ping")

@@ -102,6 +102,8 @@ import json as _json  # noqa: E402
 import relay_client as RC  # noqa: E402
 MODE_FILE = os.path.join(DATA, "telegram_mode.json")
 RELAY = RC.RelayApi(OWNER.issued, OWNER.issued.cloud_url, on_link=lambda ev: RC.bind_link(TG, ACCESS, ev))
+from web_people import BOT as _WA_BOT  # noqa: E402
+RELAY.on_whatsapp = RC.whatsapp_handler(RELAY, _WA_BOT)       # P3-4: WhatsApp as the relay's second channel
 
 
 class _RelayTokens:

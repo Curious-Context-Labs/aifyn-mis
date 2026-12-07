@@ -23,8 +23,9 @@ PULL_WAIT = 25
 
 
 class RelayApi:
-    def __init__(self, licence, cloud_url, on_link=None):
+    def __init__(self, licence, cloud_url, on_link=None, on_whatsapp=None):
         self.licence, self.cloud_url, self.on_link = licence, cloud_url, on_link or (lambda ev: None)
+        self.on_whatsapp = on_whatsapp            # P3-4: WhatsApp messages through the same relay (second channel)
         self._voice = {}
 
     def ready(self):
@@ -103,6 +104,12 @@ class RelayApi:
                     self.on_link(ev)
                 except Exception:
                     pass
+            elif ev.get("type") == "update" and ev.get("channel") == "whatsapp":
+                if self.on_whatsapp:
+                    try:
+                        self.on_whatsapp(ev)
+                    except Exception:
+                        pass
             elif ev.get("type") == "update" and ev.get("channel", "telegram") == "telegram":
                 u = ev.get("update") or {}
                 m = u.get("message") or {}
@@ -111,6 +118,17 @@ class RelayApi:
                     self._voice[v["file_id"]] = base64.b64decode(ev["voice_b64"])
                 ups.append(u)
         return ups
+
+    def wa_send(self, phone, reply, proactive=False):
+        """One reply of the WhatsApp bot ({type: text|image, body, png, caption}) to a number through the relay."""
+        if reply.get("type") == "image" and reply.get("png"):
+            body = {"channel": "whatsapp", "method": "image", "params": {"to": phone, "caption": reply.get("caption", "")},
+                    "file_field": "photo", "file_name": "chart.png",
+                    "file_b64": base64.b64encode(reply["png"]).decode()}
+        else:
+            body = {"channel": "whatsapp", "method": "brief" if proactive else "text",
+                    "params": {"to": phone, "text": reply.get("body", "")}}
+        return self._http("/api/relay/send", body)
 
     # ------------------------------------------------------------ links for the Access page
     def link_code(self, person_id, channel="telegram"):
@@ -124,5 +142,18 @@ def bind_link(bot, access, event):
         row = c.execute("SELECT code FROM people WHERE id=?", (pid,)).fetchone()
     if not row:
         return None
+    if event.get("channel") == "whatsapp":            # the number is linked the way typing the code links it
+        return access.try_link(str(event["chat_id"]), row[0])[0]
     chat = int(event["chat_id"])
     return bot.link(chat, chat, row[0])
+
+
+def whatsapp_handler(relay, wa_bot):
+    """Answers a WhatsApp message from the relay with the existing WhatsApp bot (access.Bot), replies via the relay."""
+    def handle(ev):
+        audio = base64.b64decode(ev["voice_b64"]) if ev.get("voice_b64") else None
+        reps = wa_bot.handle(str(ev["chat_id"]), ev.get("text") or None, kind="audio" if audio else "text",
+                             audio=audio, msg_id=ev.get("message_id"), channel="whatsapp")
+        for r in reps or []:
+            relay.wa_send(str(ev["chat_id"]), r)
+    return handle
