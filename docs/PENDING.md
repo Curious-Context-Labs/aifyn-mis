@@ -27,6 +27,21 @@ on first setup; keep masked AI questions and cache repeats; Vercel hosting; Marg
 | Voice transcription stays on the PC, not on AiFyn's server (P3-3) | faster-whisper can't run on Vercel functions; keeps audio local | Add a small VM for transcription later |
 | AI model default `claude-sonnet-5-5`, changeable via env `AIFYN_AI_MODEL` (P4-4) | Accuracy matters more than cost for SQL; the cache cuts repeat cost | Set the env var |
 
+## Taken in the owner's absence on 7 Dec 2026 (reversible)
+
+| Decision | Why | How to reverse |
+|---|---|---|
+| P2-1: only GST-in-sales, overdue days and the expiry note are wired; FY start month, bill-wise ageing and separate returns are stored and shown "coming soon" | Each needs changes in many modules; forcing them risked today's figures | Schedule a task per setting |
+| P2-2: saving a Telegram token / switching on the Sheet or WhatsApp needs its tick box; features already on before the update keep working, with a one-time banner | WORKPLAN P2-2 | – |
+| P2-5 / P2-7: placeholder Ed25519 public keys in `app/licence.py` and `app/updater.py` (nobody holds their private keys) | Owner's keys don't exist yet | Replace with keys from `tools/keys.py` (NEEDED_FROM_OWNER #4, #5) |
+| P3-2: relay mode is either/or with the own bot (one Telegram mode at a time); it also carries WhatsApp | Two bots sharing one people list would double the daily briefs | – |
+| P2-0: under FastAPI a route that fails without replying answers 204 (the old server closed the connection) | uvicorn cannot close without replying | – |
+
+## GitHub Actions billing
+
+CI jobs stopped starting on 7 Dec 2026 ("recent account payments have failed or your spending limit needs to be
+increased"). Owner: GitHub → Settings → Billing and plans. Needed to verify P2-8 (Windows installer).
+
 ## Accounts, keys and certificates
 
 See [`NEEDED_FROM_OWNER.md`](NEEDED_FROM_OWNER.md). None of them blocks the code; they're needed for the real

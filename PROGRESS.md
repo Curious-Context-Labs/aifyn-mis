@@ -1,10 +1,24 @@
 # Progress log
 
-RUN ACTIVE since 2026-12-07 00:31 UTC
-
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
+
+## Handoff (end of the 7 Dec 2026 00:31–03:xx UTC run)
+
+- **Done this run:** P2-0, P2-1, P2-2, P2-3, P2-4, P2-5, P2-6, P2-7, P3-1, P3-2, P3-3, P3-4, P4-1 (entries below).
+- **Partial:** P2-8 Windows installer – written, portable parts tested; the Windows CI build and smoke test have
+  never run because GitHub Actions is not starting jobs ("recent account payments have failed or your spending limit
+  needs to be increased"). Next step: once CI runs, read the `windows installer` job log and fix what fails.
+- **Waiting:** P2-9 (remove the built-in server) needs P2-8 verified first.
+- **Next task:** P4-2 Business views (migration `0003_…sql` with read-only views + column descriptions; test known
+  answers against the engine), then P4-3 query guard, P4-4 cloud AI service (fake Anthropic client), P4-5 wiring,
+  P4-6 report, P5-1, P5-2.
+- **Uncertain / worth a look:** P2-1 wires only 3 of 6 settings (others "coming soon"); P3-4's PC-side WhatsApp
+  handler has no end-to-end PC test yet; the placeholder Ed25519 public keys (licence, updates) must be replaced
+  with the owner's; `cryptography==50.0.1` is pinned to what this environment had.
+- **Local pitfall:** importing `web_telegram`/`web_core` by hand from `app/` creates an empty
+  `app/data/mis_warehouse.db`, which breaks the suite; delete it.
 
 ## Status
 
@@ -38,17 +52,37 @@ Newest entry at the top. Each unattended run adds one entry.
 | P3-2 PC relay client | done (7 Dec 2026) |
 | P3-3 Voice notes via the relay | done (7 Dec 2026): transcription on the PC |
 | P3-4 WhatsApp ready | done (7 Dec 2026); no account yet |
-| P4-1 … P5-2 | not started; see WORKPLAN.md |
+| P4-1 Masker | done (7 Dec 2026) |
+| P4-2 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
-(none open)
+- **GitHub Actions billing (owner):** jobs for pushes after 01:2x UTC on 7 Dec were not started ("recent account
+  payments have failed or your spending limit needs to be increased"). Fix in GitHub → Settings → Billing; until
+  then only local test results exist, and P2-8's Windows build can't be verified.
 
 **Q3 (P1-3) – decided 6 Dec 2026 in the owner's absence, option (a)**: the built-in standard-library server stays as an
 automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-server` forces it) until the Phase 2
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P4-1 Masker (scheduled run)
+
+- New `app/qa_mask.py`: `Masker(masters).mask(question)` → `{"masked", "map", "clarify"}`. Names first (longest
+  span; exact core match, a distinctive word ≥ 4 letters that is not a generic accounting/business word, or a
+  same-length typo with the same first letter and similarity ≥ 0.88) → COMPANY / PARTY / LEDGER / ITEM / PERSON
+  placeholders (same value = same placeholder). Generic ledgers ("Cash", "Rent", "Sales") are not masked. Two or
+  more different masters for one span → `clarify` ("Did you mean X or Y?") and no masked text. Then absolute dates
+  → DATE_n (ISO, d/m/y, "20 Nov 2026", "Nov 2026", "5th March", FY "2025-26", bare years), amounts → AMOUNT_n
+  (₹/Rs/INR, lakh/crore/k, Indian commas, decimals, 3+ digits), small counts → words ("last three months", "top
+  ten", "sixty days"); any other digit → AMOUNT. No digits remain outside placeholders. `masters_from(wh, cids,
+  people)` reads companies, ledgers (debtors/creditors = PARTY), items (`inv_lines`) and Access names.
+- New `_tests/test_qa_mask.py`: 975 generated English/Hinglish questions over the synthetic masters (no full name
+  or distinctive word survives, no digit outside placeholders, every placeholder maps back), exact examples, generic
+  words untouched, ambiguity ("plywood" → Plywood 12mm / 18mm / Alpha Plywood; "Alpha" → two parties), typo.
+
+**Tests:** full command 31/31 files exit 0; snapshots 87 passed; cloud 32 passed.
 
 ## 2026-12-07 UTC – P3-4 WhatsApp ready, no account yet (scheduled run)
 
