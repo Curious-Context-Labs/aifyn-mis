@@ -32,7 +32,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P2-5 Licence | done (7 Dec 2026); placeholder public key |
 | P2-6 Heartbeat | done (7 Dec 2026) |
 | P2-7 Signed updates with rollback | done (7 Dec 2026); placeholder public key |
-| P2-8 … P5-2 | not started; see WORKPLAN.md |
+| P2-8 Windows installer | partial (7 Dec 2026): written and the portable parts tested; CI build + smoke test not yet run (CI billing) |
+| P2-9 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -43,6 +44,31 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-8 Windows installer (scheduled run; partial)
+
+- `installer/aifyn-mis.iss` (Inno Setup 6): admin install to `%ProgramFiles%\AiFyn\MIS` (python\, launcher.py,
+  versions\<version>\), data folder `%ProgramData%\AiFyn\MIS\data` written to `install.json` (the launcher now
+  reads it for `AIFYN_DATA_DIR`), `current.json` set to the installed version; desktop shortcut "MIS Tool by AiFyn"
+  → http://127.0.0.1:8766/v2; optional components voice / charts (pip during install); before an upgrade it stops
+  only the Python processes started from the install folder; uninstall asks "Also remove your data?" (default No,
+  silent = keep).
+- `installer/build.ps1`: embeddable Python 3.12.10 (`._pth` opened for site-packages), win_amd64 wheels for the
+  pinned fastapi/uvicorn/pydantic/cryptography + pip, the app via `build_release.build_zip()` (same exclusions as
+  update packages), then ISCC. `installer/register-task.ps1`: scheduled task "AiFyn MIS" at boot, hidden, SYSTEM,
+  restart every minute on failure; `-Stop` / `-Remove`.
+- `installer/migrate_old.py`: finds a 29 Nov install's `app\data\mis_warehouse.db` (Desktop, Documents,
+  Downloads, OneDrive, user folder, top of each drive; 3 levels), copies the newest into the new data folder only if
+  it has no books; never changes the old folder; prints no paths.
+- CI: new job **windows installer** (Inno Setup via choco, build, sign only when `WINDOWS_CERT_PFX_BASE64` exists,
+  silent install → `/v2` 200 → silent uninstall → task gone, data kept; uploads the .exe as an artifact).
+- `docs/INSTALLER.md`. New `app/_tests/test_installer.py`: migration (newest, old untouched, never overwrites,
+  depth limit, command line), launcher takes the data folder from install.json, script essentials.
+- **Not verified:** the Windows build and smoke test (no Windows here; GitHub Actions is not starting jobs because
+  of the account's billing). The task's done-check (CI artifact + smoke test) is still open. Next run: once CI runs,
+  read the job log and fix what fails.
+
+**Tests:** full command 29/29 files exit 0; snapshots 87 passed; cloud 21 passed.
 
 ## 2026-12-07 UTC – P2-7 Signed updates with rollback (scheduled run)
 

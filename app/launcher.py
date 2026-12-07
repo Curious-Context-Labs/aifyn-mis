@@ -81,7 +81,13 @@ def switch_pending(root, test=self_test, now=dt.datetime.now):
 def run(root, python=sys.executable):
     env = os.environ.copy()
     env["AIFYN_INSTALL_ROOT"] = root
-    env.setdefault("AIFYN_DATA_DIR", os.path.join(root, "data"))
+    try:                                   # the installer writes the data folder here (%ProgramData%\AiFyn\MIS\data)
+        with open(os.path.join(root, "install.json"), encoding="utf-8") as f:
+            data_dir = json.load(f).get("data_dir")
+    except (OSError, ValueError):
+        data_dir = None
+    env.setdefault("AIFYN_DATA_DIR", data_dir or os.path.join(root, "data"))
+    os.makedirs(env["AIFYN_DATA_DIR"], exist_ok=True)
     while True:
         switch_pending(root, lambda r, v: self_test(r, v, python, env=env))
         cur = read_state(root).get("current")
