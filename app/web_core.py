@@ -6,6 +6,7 @@ import json
 import os
 import socket
 import analytics as A
+import calc_settings as CS
 import mgmt as MG
 import qa3
 import ratios as RA
@@ -57,6 +58,8 @@ def _ledger_fix_once():
 
 _ledger_fix_once()
 AN = A.Analytics(WH)
+CALC = CS.CalcSettings(os.path.join(HERE, "data", "calc_settings.json"))   # P2-1
+AN.calc = CALC
 MGM = MG.Mgmt(AN)
 RAT = RA.Ratios(MGM)
 UXM = UXmod.UX(AN, MGM, RAT, WH); UXM.names = CFG.get("company_display_names")

@@ -25,7 +25,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P1-7 Owner name to settings | done (6 Dec 2026) |
 | PR #1 (Phase 0–1) | merged to `main` 6 Dec 2026 (86ee621) |
 | P2-0 Housekeeping | done (7 Dec 2026) |
-| P2-1 … P5-2 | not started; see WORKPLAN.md |
+| P2-1 Calculation settings | done (7 Dec 2026): 3 wired, 3 stored as "coming soon" |
+| P2-2 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -36,6 +37,34 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-1 Per-client calculation settings (scheduled run)
+
+- New `app/calc_settings.py` (`CalcSettings`, file `data/calc_settings.json`: install-wide `defaults` + per-company
+  overrides; bad values refused on save, ignored when hand-edited). `web_core.CALC` is attached to `AN.calc`;
+  `Analytics.version()` appends a fingerprint of the settings (empty when there are none, so today's cache key is
+  unchanged), so a change shows at once.
+- Owner settings: new card **How figures are worked out** ("Settings for" all companies or one company; "as before"
+  marks today's rule; `POST /api/owner/calc` `{company_id, values}`; `/api/owner/settings` has `calc` and
+  `calc_companies`).
+- What the code did before (now the defaults): sales from the sales ledgers = **excluding GST**; ageing is **FIFO**
+  everywhere (no bill-wise data is synced); the Customers/Suppliers screens call **over 90 days** overdue (Q&A uses
+  30/60/90 from the question); the FY starts in **April** (hard-coded in ~15 places); credit/debit notes are
+  **netted**; no expiry data.
+- **Wired:** `gst_in_sales` = including → `Analytics.pl` sales add the GST credited in vouchers that have a sales line
+  (profit still worked out without GST; only P&L `sales`, not the monthly table or item views).
+  `overdue_after_days` (30/60/90/180, bucket edges) → the overdue figure on the Customers/Suppliers screens; when not
+  90 the summary carries `overdue_days` and the v2 labels read "Over N days" (3 labels in `mis_dashboard_v2.html`;
+  the party table column still says 90 because the per-party figure is still 90+). `expiry_window_days` → books
+  without the `stock` capability show "not available: these books have no batch/expiry data" (all Tally books).
+- **Stored, shown "coming soon":** `ageing_method` bill_wise (needs bill allocations from Tally), 
+  `financial_year_start_month` (April is hard-coded in many modules; changing it safely is its own task),
+  `returns_treatment` separate (needs a split of credit/debit notes in the summaries).
+- New `_tests/test_calc_settings.py` (6 tests): no settings = identical figures and cache key; GST-inclusive sales >
+  exclusive with profit unchanged, per company; overdue grows as the period shortens, total unchanged; company
+  override vs combined view; bad values; expiry note. Checked the page in a browser (save works, no JS errors on /v2).
+
+**Tests:** full command 23/23 files exit 0; snapshots 87 passed.
 
 ## 2026-12-07 UTC – P2-0 Housekeeping (scheduled run)
 

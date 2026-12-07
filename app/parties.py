@@ -97,7 +97,9 @@ class Parties:
             if res and total > 0.5:
                 big = max(BK, key=lambda k: amts[k]); amts[big] = round(amts[big] + res, 2)
             buckets = [{"k": k, "amount": amts[k], "pct": round(amts[k] / total * 100, 1) if total > 0.5 else 0} for k in BK]
-            overdue = amts["91-180"] + amts["180+"]
+            # P2-1 overdue_after_days: the buckets older than the setting (90 days = today's rule)
+            od = self.an.setting("overdue_after_days", cids)
+            overdue = sum(amts[k] for k in BK[{30: 1, 60: 2, 90: 3, 180: 4}.get(od, 3):])
             # days outstanding at the last 6 month-ends and today
             trend = []
             pts = [m[1] for m in self._months(a, 6)]
@@ -148,7 +150,7 @@ class Parties:
             adv = pos[S["adv"]]
             advances = [{"id": x["id"], "name": A_nice(x["name"]), "company_id": x["company_id"], "bal": round(x["bal"], 2),
                          "last_cash": None} for x in sorted(adv["items"], key=lambda x: -x["bal"])]
-            return {"side": side, "who": S["who"], "asof": a.isoformat(), "today": t.isoformat(),
+            out = {"side": side, "who": S["who"], "asof": a.isoformat(), "today": t.isoformat(),
                     "total": round(total, 2), "count": len(rows), "overdue": round(overdue, 2),
                     "overdue_pct": round(overdue / total * 100, 1) if total > 0.5 else 0, "buckets": buckets,
                     "days": trend, "days_label": "Days of sales outstanding" if side == "rec" else "Days of purchases outstanding",
@@ -163,6 +165,9 @@ class Parties:
                     "advances": {"total": round(adv["total"], 2), "count": len(advances), "rows": advances[:12]},
                     "rows": rows, "net": round(total - adv["total"], 2),
                     "method": "Ageing: oldest bills first (FIFO) – a party's balance is taken to be its latest bills; older bills are treated as settled first."}
+            if od != 90:                     # P2-1: only when the owner changed it, so today's output is unchanged
+                out["overdue_days"] = od
+            return out
         return self.an.cached(("ux_parties", tuple(cids), t, side), calc)
 
     def summary_view(self, cids, t, side, top=200):

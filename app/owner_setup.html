@@ -58,6 +58,11 @@ ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
 <label class="row small" style="gap:8px"><input type="checkbox" id="names"> Hide people's names in the log (show only their note, e.g. “CFO”). Off by default: the log shows each person as on the People tab, e.g. “Asha Rao · CFO”. The owner always shows as “Owner”.</label>
 <div class="msg" id="rmsg"></div></div>
 
+<div class="card" id="c-calc"><h2>How figures are worked out</h2>
+<p class="muted small" style="margin-top:0">These choices apply to every company unless you set a company on its own. Choices marked “as before” are how the tool has always worked.</p>
+<div class="row"><label for="cscope">Settings for</label><select id="cscope"></select></div>
+<div id="cfields"></div>
+<div class="row"><button class="btn pri" id="csave">Save</button></div><div class="msg" id="cmsg"></div></div>
 <div class="card" id="c-sheet"><h2>Google Sheet backup</h2>
 <div class="st" id="sst"><span>Backup</span><b>…</b></div>
 <p class="muted small">Every activity row (date, time, person, company, channel, question, what was heard, answer, ok, time taken, feedback) is copied to your own Google Sheet through a small script you deploy yourself. Step-by-step guide and the script: <a href="/sheet-guide" target="_blank">open the guide</a>.</p>
@@ -89,7 +94,28 @@ function draw(){const L=S.licence;
     `<span>Web app</span><b>${b.url_set?"saved":"–"}</b><span>Secret</span><b>${b.secret_set?"saved (hidden)":"–"}</b>`+
     `<span>Rows waiting</span><b>${b.pending??"–"}</b>`+(b.last_ok?`<span>Last sent</span><b>${esc(b.last_ok.replace("T"," "))}</b>`:"")+
     (b.last_error?`<span>Last problem</span><b class="muted">${esc(b.last_error)} ${esc((b.last_error_at||"").replace("T"," "))}</b>`:"");
-  $("#sen").checked=!!b.enabled}
+  $("#sen").checked=!!b.enabled;drawCalc()}
+const CNAME={excluding:"Excluding GST",including:"Including GST",fifo:"FIFO (oldest bills first)",bill_wise:"Bill-wise (as matched in the books)",netted:"Netted off sales / purchases",separate:"Shown on their own line"};
+const MON=["","January","February","March","April","May","June","July","August","September","October","November","December"];
+let calcDirty=false;
+function drawCalc(){const C=S.calc;if(!C||calcDirty||$("#c-calc").contains(document.activeElement))return;
+  const sc=$("#cscope"),cur=sc.value||"";
+  sc.innerHTML=`<option value="">All companies (default)</option>`+(S.calc_companies||[]).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  sc.value=cur;const cid=sc.value,own=cid?(C.companies[cid]||{}):null,notes=cid?(C.notes[cid]||{}):{};
+  const lab=(k,v)=>k==="financial_year_start_month"?MON[v]:k==="overdue_after_days"?v+" days":(CNAME[v]||v);
+  $("#cfields").innerHTML=Object.keys(C.labels).map(k=>{const wired=C.wired.includes(k),val=own?(own[k]??""):C.defaults[k];
+    const opts=(own?`<option value="">Same as default (${esc(lab(k,C.defaults[k]))})</option>`:"")+
+      (k==="expiry_window_days"?"":(C.choices[k]||[]).map(v=>`<option value="${v}">${esc(lab(k,v))}${v===C.today[k]?" – as before":""}</option>`).join(""));
+    const ctl=k==="expiry_window_days"?`<input type="number" min="1" max="3650" data-k="${k}" value="${esc(val)}" placeholder="${esc(C.defaults[k])}" style="min-width:90px;width:100px">`:
+      `<select data-k="${k}">${opts}</select>`;
+    const note=notes[k]?` <span class="muted small">${esc(notes[k])}</span>`:wired?"":` <span class="pill a">coming soon</span>`;
+    return `<div class="row"><label style="min-width:300px">${esc(C.labels[k])}</label>${ctl}${note}</div>`}).join("");
+  document.querySelectorAll("#cfields select").forEach(e=>{e.value=String(own?(own[e.dataset.k]??""):C.defaults[e.dataset.k])})}
+$("#cscope").onchange=()=>{calcDirty=false;$("#cscope").blur();drawCalc()};
+$("#cfields").onchange=()=>{calcDirty=true};
+$("#csave").onclick=async()=>{const values={};document.querySelectorAll("#cfields [data-k]").forEach(e=>{values[e.dataset.k]=e.value});
+  const r=await post("calc",{company_id:$("#cscope").value||null,values});say("#cmsg",r.ok?"Saved. Figures are worked out again with these settings.":r.error,r.ok);
+  if(r.settings){calcDirty=false;$("#csave").blur();S=r.settings;draw()}};
 $("#osave").onclick=async()=>{const r=await post("owner",{ids:$("#oid").value,current:$("#ocur").value});say("#omsg",r.message||r.error,r.ok);$("#ocur").value="";if(r.settings){S=r.settings;draw()}};
 $("#bsave").onclick=async()=>{const r=await post("brief",{default:$("#bdef").value,morning:$("#bm").value.trim(),evening:$("#be").value.trim()});say("#bmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
 $("#rsave").onclick=async()=>{const r=await post("retention",{days:+$("#ret").value});say("#rmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};

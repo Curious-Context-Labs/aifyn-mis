@@ -2,6 +2,7 @@
 """Owner settings routes and the licence banner.
 Moved from mis.py unchanged (WORKPLAN P1-2)."""
 import re
+from web_core import CALC, WH
 from web_people import ACCESS
 from web_telegram import OWNER, TG
 
@@ -11,6 +12,8 @@ def owner_public():
     return {"owner_ids": OWNER.owner_ids(), "licence": OWNER.licence(), "sheet": OWNER.sheet_public(),
             "retention_days": OWNER.retention_days(), "brief": s.get("brief"), "hide_names": bool(s.get("hide_names")),
             "owner_names": list(s.get("owner_names") or []),
+            "calc": CALC.public(WH.companies()),
+            "calc_companies": [{"id": c["id"], "name": c["name"]} for c in WH.companies()],
             "telegram": {"username": TG.st.get("username", ""), "running": TG.status().get("running")}}
 
 
@@ -57,6 +60,9 @@ def owner_post(path, d):
         names = [re.sub(r"\s+", " ", x).strip()[:80] for x in re.split(r"[,\n]", str(d.get("names") or ""))]
         names = [x for x in names if x][:10]
         OWNER.update(lambda s: s.__setitem__("owner_names", names))
+        return {"ok": True, "settings": owner_public()}
+    if path == "calc":                  # P2-1 "How figures are worked out": install-wide or one company
+        CALC.save(d.get("values") or {}, d.get("company_id"))
         return {"ok": True, "settings": owner_public()}
     if path == "names":
         OWNER.update(lambda s: s.__setitem__("hide_names", bool(d.get("on"))))
