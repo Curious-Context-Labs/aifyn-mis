@@ -16,8 +16,8 @@ from web_handler import Routes, body_limit, response_headers
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 
 
-def _reply(code, b, ctype):
-    return Response(content=b, status_code=code, headers=dict(response_headers(ctype, len(b))))
+def _reply(code, b, ctype, extra=()):
+    return Response(content=b, status_code=code, headers=dict(list(response_headers(ctype, len(b))) + list(extra)))
 
 
 async def _read_body(request, limit):
@@ -57,14 +57,14 @@ async def mis_route(request: Request, path: str):
     raw = request.scope.get("raw_path") or request.scope["path"].encode("utf-8")
     target = raw.decode("latin-1") + ("?" + request.scope["query_string"].decode("latin-1")
                                       if request.scope.get("query_string") else "")
-    r = Routes(target, request.headers, lambda n: body[:n])
+    r = Routes(target, request.headers, lambda n: body[:n], peer=request.client.host if request.client else "")
     # the routes are ordinary blocking code (SQLite, Tally): run them in a worker thread, as the old server did
     await run_in_threadpool(_run_route, r, "do_GET" if request.method == "GET" else "do_POST")
     code, b, ctype = r.reply
     if code == 204:
         return Response(status_code=204, headers={k: v for k, v in response_headers(ctype, 0)
                                                   if k != "Content-Length"})
-    return _reply(code, b, ctype)
+    return _reply(code, b, ctype, r.extra_headers)
 
 
 @app.api_route("/{path:path}", methods=["HEAD", "PUT", "DELETE", "PATCH", "OPTIONS"])
@@ -73,8 +73,9 @@ async def unsupported(path: str):
     return _reply(501, b"unsupported method", "text/plain")
 
 
-def bind_socket(port):
-    """A listening socket on 127.0.0.1:port; OSError if the port is taken.
+def bind_socket(port, host="127.0.0.1"):
+    """A listening socket on host:port (127.0.0.1; 0.0.0.0 only with office-network access, P5-2); OSError if
+    the port is taken.
     Windows quirk: SO_REUSEADDR there lets a SECOND program bind the same port, so bind exclusively instead
     (same as MisServer in mis.py)."""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -83,7 +84,7 @@ def bind_socket(port):
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
             s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        s.bind(("127.0.0.1", port))
+        s.bind((host, port))
         s.listen(128)
     except OSError:
         s.close()
@@ -95,8 +96,8 @@ class FastServer:
     """uvicorn on one bound socket, with the same calls as the old http.server
     (server_address, serve_forever, shutdown, server_close)."""
 
-    def __init__(self, port):
-        self.socket = bind_socket(port)
+    def __init__(self, port, host="127.0.0.1"):
+        self.socket = bind_socket(port, host)
         self.server_address = self.socket.getsockname()
         self.server = uvicorn.Server(uvicorn.Config(app, log_level="warning", access_log=False, server_header=False,
                                                     lifespan="off"))

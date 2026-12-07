@@ -12,6 +12,8 @@ from web_voice import voice_status, voice_transcribe
 
 # ---------------------------------------------------------------- access codes + WhatsApp
 ACCESS = AC.Access(os.path.join(DATA, "access.db"))
+import lan as LANmod  # noqa: E402
+LAN = LANmod.Lan(ACCESS, os.path.join(DATA, "lan_pins.json"))    # P5-2: office PINs + sessions
 WA_SET = WA.Settings(os.path.join(DATA, "whatsapp_private.json"))
 def _brand():
     """Product name shown in WhatsApp replies: 'MIS Tool' unless a neutral one was set (never a group / old brand)."""
@@ -72,6 +74,12 @@ def access_post(path, d):
     if path == "update":
         ACCESS.update_person(pid, d.get("name"), _co_list(d["companies"]) if "companies" in d else None, d.get("note"))
         return {"ok": True}
+    if path == "lan-pin":                     # P5-2: office-network PIN (empty = remove it)
+        if (d.get("pin") or "").strip():
+            LAN.set_pin(pid, d.get("pin"))
+        else:
+            LAN.clear_pin(pid)
+        return {"ok": True, "lan_pin": LAN.has_pin(pid)}
     if path == "regenerate":
         return {"ok": True, "code": ACCESS.regenerate(pid)}
     if path == "revoke":

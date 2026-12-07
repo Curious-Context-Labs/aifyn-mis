@@ -35,6 +35,9 @@ on first setup; keep masked AI questions and cache repeats; Vercel hosting; Marg
 | P2-2: saving a Telegram token / switching on the Sheet or WhatsApp needs its tick box; features already on before the update keep working, with a one-time banner | WORKPLAN P2-2 | – |
 | P2-5 / P2-7: placeholder Ed25519 public keys in `app/licence.py` and `app/updater.py` (nobody holds their private keys) | Owner's keys don't exist yet | Replace with keys from `tools/keys.py` (NEEDED_FROM_OWNER #4, #5) |
 | P3-2: relay mode is either/or with the own bot (one Telegram mode at a time); it also carries WhatsApp | Two bots sharing one people list would double the daily briefs | – |
+| P4-5: with "AI help" ticked, questions with an amount/days filter ("more than 1 lakh", "over 60 days") go to the AI even when the rules would answer (the rules ignore such filters) | DEMO.md's "avoid" questions are exactly these | Remove `FILTER_RX` from `app/qa_ai.py` |
+| P5-2: office-network access is off by default; when on, people sign in with their access code + an office PIN the owner sets on the Access page; only the new dashboard, read-only, their companies; FastAPI server only; sessions in memory (restart signs out) | Safe default; no accounts needed | `lan_access` in config.json |
+| P5-1: kept thin (the background sync runner still lives in the Tally engine) | Moving it changes sync behaviour that can't be fully tested without real Tally | A task before adding a second source |
 | P2-0: under FastAPI a route that fails without replying answers 204 (the old server closed the connection) | uvicorn cannot close without replying | – |
 
 ## GitHub Actions billing

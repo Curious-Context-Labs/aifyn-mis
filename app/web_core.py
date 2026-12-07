@@ -30,7 +30,7 @@ DEFAULTS = {
     "server_port": 8766, "tally_default_host": "localhost", "tally_default_port": 9000,
     "db_path": "data/mis_warehouse.db", "auto_sync_minutes": 15, "deep_check_every_hours": 24,
     "sync_companies": [], "sync_request_timeout_s": 120, "sync_slow_chunk_s": 20, "sync_big_chunk_mb": 20,
-    "sync_pause_s": 0.15, "sync_single_request_below": 50000, "ollama": "off", "today_override": "",
+    "sync_pause_s": 0.15, "sync_single_request_below": 50000, "ollama": "off", "today_override": "", "lan_access": False,
     "display_name": "", "voice": "auto", "stop_old_versions": True, "whisper_model": "small", "whisper_model_dir": "models",
 }
 
@@ -134,9 +134,20 @@ def co_suffix(cids, company_id):
     return ""
 
 
+# P5-2: a person signed in from the office network sees only their companies (None = this computer: all)
+import contextvars  # noqa: E402
+ALLOWED_CIDS = contextvars.ContextVar("allowed_cids", default=None)
+
+
+def visible_companies():
+    lim = ALLOWED_CIDS.get()
+    cos = WH.companies()
+    return cos if lim is None else [c for c in cos if c["id"] in lim]
+
+
 def cids_from(qs):
     v = (qs.get("c", [""])[0] or "").strip()
-    allc = [c["id"] for c in WH.companies()]
+    allc = [c["id"] for c in visible_companies()]
     if not v or v == "all":
         return allc
     ids = [int(x) for x in v.split(",") if x.strip().isdigit()]

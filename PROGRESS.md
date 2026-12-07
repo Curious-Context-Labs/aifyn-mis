@@ -61,7 +61,7 @@ Newest entry at the top. Each unattended run adds one entry.
 | P4-5 Wire AI into Q&A | done (7 Dec 2026); off unless ticked + licence + cloud |
 | P4-6 Most-asked report | done (7 Dec 2026) |
 | P5-1 App sync through connectors | done (7 Dec 2026): thin (engine reached through the connector; runner still in the Tally engine) |
-| P5-2 Office-network access | not started |
+| P5-2 Office-network access | done (7 Dec 2026); off by default; FastAPI server only |
 
 ## Blocked / questions
 
@@ -74,6 +74,32 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P5-2 Office-network access (scheduled run)
+
+- New `app/lan.py`: setting `lan_access` (config.json, default false; env `MIS_LAN_ACCESS=1` overrides). When on,
+  `mis.py` binds the FastAPI server to 0.0.0.0 (127.0.0.1 otherwise, exactly as before; the built-in server never
+  serves the network). Office PINs (4–8 digits) stored as salted PBKDF2 hashes in `data/lan_pins.json`; sessions in
+  memory (12 h, HttpOnly SameSite=Strict cookie `mis_lan`; a restart signs everyone out); 5 wrong tries per IP in
+  15 min → 429; revoking a person or changing their PIN ends their sessions.
+- `web_handler.Routes` now knows the peer address (`peer=`; FastAPI passes `request.client.host`, the old server its
+  client address). Requests from another computer go through `Routes._lan`: 403 unless switched on; `/login` page and
+  `POST /api/lan/login|logout`; otherwise a valid session; only GETs; only the new dashboard and its read-only APIs
+  (`lan.GET_PATHS`); `/api/ledger?id=` checked against the person's companies. The person's companies are applied
+  through a new context variable `web_core.ALLOWED_CIDS` read by `cids_from` and `visible_companies()` (used by
+  `/api/meta` and `/api/sync/status`, which also drops the sync log for them). This computer: unchanged (`_guard`
+  additionally requires a loopback peer). New `body_limit` for `/api/lan/login` (4 KB).
+- Access page: "Set / Change office PIN" button per person, shown only when office-network access is on
+  (`/api/access/people` adds `lan_pin` per person and `lan_access`); `POST /api/access/lan-pin {id, pin}` (empty pin
+  removes it).
+- New `_tests/test_lan.py` (FastAPI TestClient with local and office peer addresses, temp data folder): off by
+  default (403 from the network, this computer as before, Host check kept); on → sign-in required; only own company
+  in meta / sync status / ledger / search / ask; admin pages and 7 admin POSTs refused from the network; sign-out;
+  PIN change and revoke end sessions; too many tries; PINs hashed.
+- **Owner may want to know:** switching it on needs a restart and Windows Firewall permission for port 8766; it
+  works only with the FastAPI server (the installer bundles it). Recorded in docs/PENDING.md.
+
+**Tests:** full command 36/36 files exit 0; snapshots 87 passed; cloud 43 passed.
 
 ## 2026-12-07 UTC – P5-1 App sync through connectors (scheduled run)
 

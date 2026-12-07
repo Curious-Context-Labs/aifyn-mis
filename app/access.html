@@ -116,7 +116,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const when=s=>s?new Date(s).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
 const get=u=>fetch(u,{cache:"no-store"}).then(r=>r.json());
 const post=(a,d)=>fetch("/api/access/"+a,{method:"POST",headers:{"Content-Type":"application/json","X-MIS":"1"},body:JSON.stringify(d||{})}).then(r=>r.json());
-let P=[],COS=[],ST=null,TG=null,editing=null;
+let P=[],COS=[],ST=null,TG=null,editing=null,LANON=false;
 function err(m){const e=$("#err");e.textContent=m||"";e.style.display=m?"block":"none"}
 function copy(t,btn){navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>{if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1200)}})}
 function shareText(code){const u=(TG&&TG.username)||"";
@@ -130,7 +130,7 @@ function stCell(p){const t=(p.telegram||[])[0];
   if(p.status==="linked")return `<span class="tag linked">Linked (WhatsApp)</span>`;
   return `<span class="tag waiting">Waiting for /code</span>`}
 function ticks(sel){return COS.map(c=>`<label><input type="checkbox" value="${c.id}" ${sel.includes(c.id)?"checked":""}> ${esc(c.short)}</label>`).join("")||`<span class="muted">No companies in the MIS yet – fetch one on the Companies page first.</span>`}
-async function load(){const r=await get("/api/access/people");P=r.people;COS=r.companies;render()}
+async function load(){const r=await get("/api/access/people");P=r.people;COS=r.companies;LANON=!!r.lan_access;render()}
 function render(){
   if(!P.length){$("#people").innerHTML=`<div class="empty">No one has access yet. Click <b>Add person</b>, tick their companies, and you'll get a code to send them.</div>`;return}
   $("#people").innerHTML=`<table><thead><tr><th>Person</th><th>Companies</th><th>Code</th><th>Telegram</th><th>Status</th><th></th></tr></thead><tbody>`+
@@ -143,6 +143,7 @@ function render(){
    <td><div class="acts">
      <button class="btn sm" data-a="edit" data-id="${p.id}">Companies</button>
      ${p.status==="linked"?`<button class="btn sm" data-a="unlink" data-id="${p.id}" title="Remove the phone; the same code can be used once more">Unlink phone</button>`:""}
+     ${LANON&&p.status!=="revoked"?`<button class="btn sm" data-a="lanpin" data-id="${p.id}" title="For signing in from another computer in the office">${p.lan_pin?"Change office PIN":"Set office PIN"}</button>`:""}
      <button class="btn sm" data-a="regenerate" data-id="${p.id}" title="Old code stops working and their Telegram is unlinked">New code</button>
      ${p.status!=="revoked"?`<button class="btn sm dng" data-a="revoke" data-id="${p.id}">Stop access</button>`:`<button class="btn sm dng" data-a="delete" data-id="${p.id}">Remove</button>`}
    </div></td></tr>`).join("")+`</tbody></table>`}
@@ -157,6 +158,8 @@ $("#save").onclick=async()=>{const cos=[...document.querySelectorAll("#ticks inp
   err("");showCode($("#nm").value,r.code);$("#nm").value="";$("#nt").value="";$("#addform").classList.remove("on");load();loadLog()};
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,id=+b.dataset.id;const p=P.find(x=>x.id===id);
   if(a==="copy")return copy(shareText(b.dataset.code),b);
+  if(a==="lanpin"){const pin=prompt(`Office PIN for ${p.name} (4 to 8 digits; leave empty to remove it). They sign in from another office computer with their access code and this PIN.`);
+    if(pin===null)return;const r=await post("lan-pin",{id,pin});if(!r.ok)return err(r.error);err("");return load()}
   if(a==="edit"){editing=id;return render()}if(a==="noedit"){editing=null;return render()}
   if(a==="savecos"){const cos=[...document.querySelectorAll(`[data-ticks="${id}"] input:checked`)].map(i=>+i.value);const r=await post("update",{id,companies:cos});if(!r.ok)return err(r.error);editing=null;err("");return load().then(loadLog)}
   const ask={regenerate:`Make a new code for ${p.name}? The old code stops working and their Telegram is unlinked.`,revoke:`Stop access for ${p.name}? They will get no more answers.`,

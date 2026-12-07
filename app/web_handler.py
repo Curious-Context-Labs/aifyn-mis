@@ -12,13 +12,15 @@ import outbound
 import qa3
 import telegram_bot as TGB
 import v2api as V2API
+import lan
+import web_core
 from web_core import (AN, APP_ID, CFG, ENGINE, HERE, PTY, UXM, WH, ask_default_period, cids_from, period_from,
-    tag_companies, tally_reachable, today)
+    tag_companies, tally_reachable, today, visible_companies)
 from web_dashboard import aging_api, attention, drill, listing, meta, overview
 from web_mgmt import (STOCK_FETCH, mgmt_api, mgmt_bs, mgmt_forecast, mgmt_forecast_full, mgmt_is, mgmt_ratios,
     mgmt_ratios_v2, mgmt_stock, stock_post)
 from web_voice import voice_status, voice_transcribe
-from web_people import ACCESS, _co_list, access_companies, access_post, access_state, answer_text
+from web_people import ACCESS, LAN, _co_list, access_companies, access_post, access_state, answer_text
 from web_telegram import OWNER, RELAY, TG, telegram_mode, telegram_post
 from web_owner import (FIRST_RUN_REDIRECT, consent_banner, first_run_needed, licence_banner, owner_post,
     owner_public)
@@ -39,6 +41,8 @@ def body_limit(path):
         return 15 * 1024 * 1024
     if p.startswith("/api/access/"):
         return 1024 * 1024 - 1
+    if p == "/api/lan/login":                    # P5-2: access code + PIN
+        return 4095
     if p.startswith(("/api/telegram/", "/api/owner/")) or p in ("/api/companies/remove", "/api/mgmt/stock",
                                                                "/api/mgmt/stock/fetch", "/api/mgmt/stock/fetch/stop"):
         return 64 * 1024 - 1
@@ -51,8 +55,9 @@ class Routes:
     mapping with .get(), read(n) = reads n bytes of the request body. The reply is kept in .reply as
     (status, body bytes, content type); web_app.py (FastAPI) and Handler (old server) send it."""
 
-    def __init__(self, path, headers, read):
+    def __init__(self, path, headers, read, peer="127.0.0.1"):
         self.path, self.headers, self._read, self.reply = path, headers, read, None
+        self.peer, self.extra_headers, self._lan_ok = peer, [], False
 
     def _send(self, code, body, ctype="application/json; charset=utf-8"):
         b = body.encode("utf-8") if isinstance(body, str) else body
@@ -64,11 +69,67 @@ class Routes:
         self._send(200, json.dumps(obj, default=str))
 
     def _guard(self):
-        # only this computer may talk to the server (it binds 127.0.0.1 anyway)
+        if self._lan_ok:          # P5-2: a signed-in person on the office network, already checked by _lan
+            return True
+        # only this computer may talk to the server (it binds 127.0.0.1 unless office-network access is on)
         host = (self.headers.get("Host") or "").split(":")[0]
-        return host in ("127.0.0.1", "localhost")
+        return lan.is_local(self.peer) and host in ("127.0.0.1", "localhost")
+
+    def _lan(self, method):
+        """P5-2: a request from another computer. Off unless the owner switched office-network access on; then
+        sign-in by access code + PIN, only the new dashboard's read-only pages, only the person's companies."""
+        if not lan.enabled(CFG):
+            return self._send(403, "forbidden", "text/plain")
+        u = urlparse(self.path)
+        p = u.path
+        if method == "GET" and p in ("/login", "/login/"):
+            return self._send(200, lan.LOGIN_HTML, "text/html; charset=utf-8")
+        if method == "POST" and p == "/api/lan/login":
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                d = json.loads(self._read(n) or b"{}") if 0 < n < 4096 else {}
+                tok = LAN.login(str(d.get("code") or ""), str(d.get("pin") or ""), self.peer)
+            except PermissionError as ex:
+                return self._send(429, json.dumps({"ok": False, "error": str(ex)}))
+            except (ValueError, AttributeError) as ex:
+                return self._send(401, json.dumps({"ok": False, "error": str(ex) if isinstance(ex, ValueError) else "bad request"}))
+            self.extra_headers.append(lan.set_cookie(tok))
+            return self._send(200, json.dumps({"ok": True}))
+        tok = lan.cookie_token(self.headers)
+        if method == "POST" and p == "/api/lan/logout":
+            LAN.logout(tok)
+            self.extra_headers.append(lan.set_cookie("", 0))
+            return self._send(200, json.dumps({"ok": True}))
+        person = LAN.person(tok)
+        if not person:
+            if method == "GET" and not p.startswith("/api/"):
+                return self._send(200, lan.TO_LOGIN_HTML, "text/html; charset=utf-8")
+            return self._send(401, json.dumps({"ok": False, "error": "please sign in"}))
+        if method != "GET":
+            return self._send(403, "This can only be done on the main computer.", "text/plain")
+        norm = p
+        if p.startswith("/api/v2/") and p not in ("/api/v2/mgmt/ratios", "/api/v2/mgmt/forecast"):
+            norm = "/api/" + p[len("/api/v2/"):]
+        if norm not in lan.GET_PATHS:
+            return self._send(403, "This page is only on the main computer.", "text/plain")
+        allowed = frozenset(person["companies"])
+        if norm == "/api/ledger":
+            try:
+                row = WH.q1("SELECT company_id FROM ledgers WHERE id=?", (int(parse_qs(u.query)["id"][0]),))
+            except (KeyError, ValueError):
+                row = None
+            if not row or row[0] not in allowed:
+                return self._send(403, "forbidden", "text/plain")
+        ctx = web_core.ALLOWED_CIDS.set(allowed)
+        try:
+            self._lan_ok = True
+            return self.do_GET()
+        finally:
+            web_core.ALLOWED_CIDS.reset(ctx)
 
     def do_GET(self):
+        if not self._lan_ok and not lan.is_local(self.peer):
+            return self._lan("GET")
         if not self._guard():
             return self._send(403, "forbidden", "text/plain")
         u = urlparse(self.path)
@@ -120,7 +181,10 @@ class Routes:
             if u.path in ("/access", "/access/"):
                 return self._send(200, licence_banner(open(os.path.join(HERE, "access.html"), encoding="utf-8").read()), "text/html; charset=utf-8")
             if u.path == "/api/access/people":
-                return self._json({"people": ACCESS.people(), "companies": access_companies()})
+                ps = ACCESS.people()
+                for x in ps:
+                    x["lan_pin"] = LAN.has_pin(x["id"])
+                return self._json({"people": ps, "companies": access_companies(), "lan_access": lan.enabled(CFG)})
             if u.path == "/api/access/audit":
                 hours = qs.get("hours", [""])[0]
                 before = qs.get("before", [""])[0]
@@ -247,8 +311,9 @@ class Routes:
             if u.path == "/api/sync/status":
                 return self._json({"sync": ENGINE.status, "tally_reachable": tally_reachable(),
                                    "queue": [{"kind": k, "companies": list(c)} for k, c in list(ENGINE.queue)],
-                                   "companies": [{"name": c["short"], "last_sync": c["last_sync"]} for c in WH.companies()],
-                                   "log": [dict(r) for r in WH.q("SELECT ts, kind, detail, ms, bytes, vouchers FROM sync_log ORDER BY id DESC LIMIT 15")]})
+                                   "companies": [{"name": c["short"], "last_sync": c["last_sync"]} for c in visible_companies()],
+                                   "log": [] if self._lan_ok else
+                                   [dict(r) for r in WH.q("SELECT ts, kind, detail, ms, bytes, vouchers FROM sync_log ORDER BY id DESC LIMIT 15")]})
             return self._send(404, "not found", "text/plain")
         except Exception as ex:
             traceback.print_exc()
@@ -256,6 +321,8 @@ class Routes:
 
     def do_POST(self):
         self._neutral = False
+        if not lan.is_local(self.peer):
+            return self._lan("POST")
         if not self._guard():
             return self._send(403, "forbidden", "text/plain")
         u = urlparse(self.path)
@@ -343,7 +410,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _run(self, method):
-        r = Routes(self.path, self.headers, self.rfile.read)
+        r = Routes(self.path, self.headers, self.rfile.read, peer=self.client_address[0])
         getattr(r, method)()
         if r.reply is None:
             return

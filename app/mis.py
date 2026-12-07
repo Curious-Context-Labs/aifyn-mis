@@ -24,6 +24,7 @@ from http.server import ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import lan
 import telegram_bot as TGB
 from web_core import AN, APP_ID, CFG, ENGINE, WH, tally_reachable
 from web_dashboard import aging_api, attention, meta, overview
@@ -216,7 +217,8 @@ def main():
     httpd, port = None, base
     for p in range(base, base + 12):
         try:
-            httpd = MisServer(("127.0.0.1", p), Handler) if legacy else FastServer(p)
+            httpd = MisServer(("127.0.0.1", p), Handler) if legacy else \
+                FastServer(p, "0.0.0.0" if lan.enabled(CFG) else "127.0.0.1")     # P5-2: off by default
             port = p
             break
         except OSError:
@@ -227,6 +229,9 @@ def main():
         print(f"[mis] port {base} is used by another program - using {port} instead", flush=True)
     url = f"http://127.0.0.1:{port}/{page}"
     print("[mis] Management MIS v3 ready at", url, flush=True)
+    if lan.enabled(CFG):
+        print("[mis] office-network access is ON:" + (" not available with the built-in server" if legacy else
+              f" other computers open http://<this computer's address>:{port}/login"), flush=True)
     print("[mis] database:", WH.path, WH.stats(), flush=True)
     if CFG.get("auto_sync_minutes") and "--no-sync" not in sys.argv:
         if tally_reachable():

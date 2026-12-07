@@ -4,7 +4,7 @@ Moved from mis.py unchanged (WORKPLAN P1-2)."""
 import datetime as dt
 import analytics as A
 import qa3
-from web_core import AN, CFG, ENGINE, MGM, WH, cids_from, co_suffix, period_from, tally_reachable, today
+from web_core import AN, CFG, ENGINE, MGM, WH, cids_from, co_suffix, period_from, tally_reachable, today, visible_companies
 
 
 def prev_of(d1, d2):
@@ -108,7 +108,7 @@ def aging_api(qs):
 
 
 def meta():
-    cos = WH.companies()
+    cos = visible_companies()
     t = today()
     first, last = AN.data_range([c["id"] for c in cos]) if cos else (None, None)
     return {"companies": [{"id": c["id"], "name": c["name"], "short": c["short"], "last_sync": c["last_sync"],
