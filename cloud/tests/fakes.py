@@ -29,3 +29,21 @@ class FakeTelegram:
 
     def texts(self, chat):
         return [p.get("text") for m, p in self.sent if m == "sendMessage" and str(p.get("chat_id")) == str(chat)]
+
+
+class FakeAnthropic:
+    """Stands in for anthropic.Anthropic(): client.beta.messages.create(**kw) returns a structured-output reply."""
+
+    def __init__(self, answer=None, stop_reason="end_turn"):
+        from types import SimpleNamespace
+        self.calls, self._ns = [], SimpleNamespace
+        self.answer = answer or {"sql": "SELECT SUM(amount) AS sales FROM v_sales WHERE ymd BETWEEN :DATE_1_FROM "
+                                        "AND :DATE_1_TO", "params": ["DATE_1_FROM", "DATE_1_TO"],
+                                 "explanation": "Adds up sales in the period."}
+        self.stop_reason = stop_reason
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        ans = self.answer(kw) if callable(self.answer) else self.answer
+        return self._ns(stop_reason=self.stop_reason, content=[self._ns(type="text", text=json.dumps(ans))])

@@ -57,7 +57,8 @@ Newest entry at the top. Each unattended run adds one entry.
 | P4-1 Masker | done (7 Dec 2026) |
 | P4-2 Business views | done (7 Dec 2026) |
 | P4-3 Query guard | done (7 Dec 2026) |
-| P4-4 … P5-2 | not started; see WORKPLAN.md |
+| P4-4 AI query service (cloud) | done (7 Dec 2026); no Anthropic key yet (fake client in tests) |
+| P4-5 … P5-2 | not started; see WORKPLAN.md |
 
 ## Blocked / questions
 
@@ -70,6 +71,29 @@ automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P4-4 AI query service, cloud (scheduled run)
+
+- New `cloud/aifyn_cloud/ai.py`, mounted in `create_app` (new `ai_client=` for tests): `POST /api/ai/query`
+  (install auth) with `{question, views}` (`views` = `qa_views.describe()` from the PC). Refuses a question with
+  digits outside placeholders (400). Normalises it (spaces, case outside placeholders, trailing `?!.`), caches by
+  (normalised question, views version) under `ai:q:<sha256>`: a hit returns the stored SQL with no AI call; every ask
+  increments `count`. A miss calls Anthropic through `client.beta.messages.create` with model env `AIFYN_AI_MODEL`
+  (default `claude-sonnet-5-5`), the view descriptions in the system prompt, structured output (JSON schema
+  `{sql, params, explanation}`; forced tool use is not accepted by this model) and the server-side refusal fallback
+  (`fallbacks="default"`, beta `server-side-fallback-2026-07-01`). Refusal or non-SELECT → `sql: ""` ("can't
+  answer", also cached). Kept per question: masked text, views version, SQL, params, explanation, count, first/last
+  time. Daily limit per install: env `AIFYN_AI_DAILY_LIMIT` (default 200) → 429. No key → 503. Admin
+  `GET /api/admin/ai/questions` lists the most-asked (start of P4-6).
+- `cloud/requirements.txt`: `anthropic==2.16.0` (allowed package; imported only when `ANTHROPIC_API_KEY` is set);
+  checked that this SDK's `beta.messages.create` takes `fallbacks`, `output_config`, `betas`, `system`.
+- `cloud/tests/fakes.py`: `FakeAnthropic`. New `cloud/tests/test_ai.py` (8 tests): auth, cache hit avoids the call
+  and counts, views version in the key, unmasked refused and nothing kept, stored fields, rate limit per install,
+  not configured / bad answers / refusal, normalise.
+- **Uncertain:** the real Anthropic call has never run (no key; NEEDED_FROM_OWNER #10). First real test should check
+  the SQL quality on the `docs/DEMO.md` "avoid" questions.
+
+**Tests:** full command 33/33 files exit 0; snapshots 87 passed; cloud 40 passed.
 
 ## 2026-12-07 UTC – P4-3 Query guard (scheduled run)
 
