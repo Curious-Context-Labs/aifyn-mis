@@ -1,10 +1,17 @@
 # Progress log
 
-RUN ACTIVE since 2026-12-08 08:37 UTC
-
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
+
+## Handoff (end of the 8 Dec 2026 08:37 UTC run)
+
+- **No change possible:** CI is still blocked by GitHub billing (checked 08:38 UTC on run 47990718683 for 3432872:
+  all four jobs "not started because recent account payments have failed or your spending limit needs to be
+  increased"). Only P2-8 (needs the Windows CI build) and P2-9 (b)–(d) (wait for P2-8) remain. No code changed,
+  so tests were not re-run (last result: 37/37 files exit 0, snapshots 87 passed, cloud 43 passed).
+- **Next step (unchanged):** owner fixes billing → read the `windows installer` job log of the latest `dev` run and
+  fix what fails (P2-8) → P2-9 (b)–(d). PR #2 (dev → main) is open.
 
 ## Handoff (end of the 8 Dec 2026 04:37 UTC run)
 
