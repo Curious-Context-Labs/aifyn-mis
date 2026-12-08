@@ -1,14 +1,12 @@
 # Progress log
 
-RUN ACTIVE since 2026-12-08 16:37 UTC
-
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
-## Handoff (end of the 8 Dec 2026 12:37 UTC run; same as the 7 Dec 20:37 and 8 Dec 00:37, 04:37, 08:37 runs)
+## Handoff (end of the 8 Dec 2026 16:37 UTC run; same as the 7 Dec 20:37 and 8 Dec 00:37, 04:37, 08:37, 12:37 runs)
 
-- **No change possible:** CI is still blocked by GitHub billing (checked 12:38 UTC on run 48021375333 for 10e6179:
+- **No change possible:** CI is still blocked by GitHub billing (checked 16:38 UTC on runs 48061615083/48061603358 for 77f73d4:
   all four jobs "not started because recent account payments have failed or your spending limit needs to be
   increased"). Only P2-8 (needs the Windows CI build) and P2-9 (b)–(d) (wait for P2-8: removing the built-in server
   before the installer is proven to bundle FastAPI could leave a PC without a working server) remain. No code changed
