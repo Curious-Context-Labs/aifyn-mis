@@ -1,10 +1,19 @@
 # Progress log
 
-RUN ACTIVE since 2026-12-08 04:37 UTC
-
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
+
+## Handoff (end of the 8 Dec 2026 04:37 UTC run)
+
+- **No change possible:** CI is still blocked by GitHub billing (checked 04:38 UTC on the run for e9b6c03: "The job
+  was not started because recent account payments have failed or your spending limit needs to be increased").
+  Only P2-8 (needs the Windows CI build) and P2-9 (b)–(d) (wait for P2-8) remain. No code changed this run.
+- **Tests (local, Linux, after `pip install -r requirements.txt -r cloud/requirements-dev.txt`):** **37/37 files
+  exit 0**, snapshots **87 passed**, cloud **43 passed** (same as baseline). Note: `test_telegram.py` takes ~5.5 min
+  wall-clock (123 passed); a per-file timeout under 6 min makes it look failed.
+- **Next step (unchanged):** owner fixes billing → read the `windows installer` job log of the latest `dev` run and
+  fix what fails (P2-8) → P2-9 (b)–(d).
 
 ## Handoff (end of the 8 Dec 2026 00:37 UTC run)
 
