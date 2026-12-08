@@ -1,5 +1,7 @@
 # Progress log
 
+RUN ACTIVE since 2026-12-08 20:37 UTC
+
 Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
