@@ -194,7 +194,7 @@ try:
     check("setup:bad token format rejected", '"ok": false' in body.replace('"ok":false', '"ok": false') and TOKEN not in body, body[:200])
     s, body = http("/api/telegram/test", {"token": TOKEN}, {"X-MIS": "1"})
     check("setup:Test button (getMe) shows the bot username", "mis_demo_bot" in body and TOKEN not in body, body[:200])
-    s, body = http("/api/telegram/token", {"token": TOKEN}, {"X-MIS": "1"})
+    s, body = http("/api/telegram/token", {"token": TOKEN, "consent": True}, {"X-MIS": "1"})
     check("setup:token saved from the setup page", s == 200 and '"saved": true' in body.replace('"saved":true', '"saved": true') and TOKEN not in body, body[:200])
     tf = os.path.join(COPY, "data", "telegram_token.txt")
     check("setup:token file written", os.path.isfile(tf) and open(tf).read().strip() == TOKEN)

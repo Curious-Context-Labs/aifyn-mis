@@ -4,6 +4,143 @@ Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
+## 2026-12-26 UTC – SQLite 3.45 fix in the query guard (PR-watch session)
+
+- CI re-run of 0dd6011 (attempt 2): cloud ✅, windows installer ✅, **ubuntu ❌**. Ubuntu failure: `test_qa_guard` (`test_company_limit` error, `test_time_limit` failure): the guard refused
+  `COUNT(...)` queries on the views. CI's Python 3.12 ships SQLite 3.45.1, whose authorizer reports the "row count
+  only" table read with `db=None` instead of `"main"`; the guard only accepted `"main"`. Reproduced here with
+  `/usr/bin/python3.12` (SQLite 3.45.1); this container's Python 3.13 has SQLite 3.53.1, which is why local runs
+  were green. Fix (`app/qa_guard.py`, one line): accept `db in ("main", None)` in that branch only (still only base
+  tables of the views, no column; `check()` still refuses base tables by name). `test_qa_guard` (incl. the
+  hostile-SQL suite), `test_qa_ai`, `test_qa_views` pass on SQLite 3.45.1 and 3.53.1.
+
+**Tests** (after rebasing onto b4aca14): full command 37/37 files exit 0; snapshots 87 passed; cloud 45 passed.
+
+## 2026-12-26 UTC – P2-8 proven, P2-9 done, installer fixes (interactive session)
+
+- **P2-8:** the owner made the repo public, so CI runs again. The `windows installer` job passed on 0dd6011: built,
+  installed silently, `/v2` answered 200, uninstalled.
+- **P2-9 (b)–(d):** built-in server, `--legacy-server`, `MisServer`/`Handler` and `test_server_parity.py` removed
+  (its checks are in `test_fastapi_server.py`). Without FastAPI, `mis.py` stops and prints the pip command.
+- **Installed-MIS fixes:** the Tally port was saved in the version folder, so an update would have reset it (now in
+  the data folder); nothing was logged (now `<data>/logs/mis.log`, digits and tokens masked, 2 MB cap); the voice
+  option never downloaded the speech model (now it does, into `<data>/models`). The CI smoke test covers all three.
+- Linux results no longer fail CI (owner: Windows is the priority); see docs/PENDING.md, Linux / Mac to-do.
+- **Tests (Mac, Python 3.14):** 34/35 files exit 0 (`test_qa_guard.py` fails on Mac only: SQLite wording),
+  snapshots 87 passed, cloud 43 passed.
+- **Q&A (rules):** amount / days filters on dues ("more than 1 lakh for over 60 days"; matches the ageing report at 30 /
+  60 / 90 / 180 days), "kisko paise dene hain" = payables, "kisne dena hai" = receivables, "sale and collection" = both.
+  Dues filters no longer go to the AI. New `test_owed_filters.py`. Snapshots changed on purpose (5 `*__ask` files, 2
+  questions): `90 din se purana bakaya` now applies the 90 days; `kisko paisa dena hai` now lists suppliers, not cash.
+- **AI provider:** the cloud can use any OpenAI-style API (`AIFYN_AI_BASE_URL`, e.g. Grok) instead of Anthropic. Tested
+  with a fake only; the SQL cache is now per model.
+- `docs/CLIENT_INSTALL.md`: install guide for the client's PC.
+- **Never tested with a real Tally.**
+
+## Handoff (end of the 8 Dec 2026 20:37 UTC run; same as the 7 Dec 20:37 and 8 Dec 00:37, 04:37, 08:37, 12:37, 16:37 runs)
+
+- **No change possible:** CI is still blocked by GitHub billing (checked 20:38 UTC on run 48108275748 for 5661eb8:
+  all four jobs "not started because recent account payments have failed or your spending limit needs to be
+  increased"). Only P2-8 (needs the Windows CI build) and P2-9 (b)–(d) (wait for P2-8: removing the built-in server
+  before the installer is proven to bundle FastAPI could leave a PC without a working server) remain. No code changed
+  in these runs, so tests were not re-run (last result: 37/37 files exit 0, snapshots 87 passed, cloud 43 passed;
+  `test_telegram.py` takes ~5.5 min, so a per-file timeout under 6 min makes it look failed).
+- **Next step (unchanged):** owner fixes billing → read the `windows installer` job log of the latest `dev` run and
+  fix what fails (P2-8) → P2-9 (b)–(d). PR #2 (dev → main) is open.
+
+## Earlier handoff (end of the 7 Dec 2026 16:37 UTC run)
+
+- **CI still blocked by GitHub billing** (checked 16:37 UTC, run for 0725563: "The job was not started because recent
+  account payments have failed or your spending limit needs to be increased"). Every WORKPLAN task is done except
+  P2-8 (needs the Windows CI build) and P2-9 (b)–(d) (wait for P2-8).
+- **P2-8: two real installer bugs found by review and fixed** (entry below): the installed MIS would have crashed at
+  start under `pythonw.exe` (no console → uvicorn log set-up fails), so `/v2` would never have answered and every
+  update's self-test would have rolled back; and an upgrade install reset `current.json` (lost the owner's update
+  channel, pin and the "previous" version for rollback).
+- **Tests (local, Linux):** **37/37 files exit 0**, snapshots **87 passed**, cloud **43 passed** (baseline the same
+  once the stray `app/data/mis_warehouse.db` from a manual import was deleted).
+- **Next step (unchanged):** owner fixes billing → read the `windows installer` job log of the latest `dev` run and
+  fix what fails (P2-8) → P2-9 (b)–(d).
+
+## 2026-12-07 UTC – P2-8 fixes: start without a console; upgrades keep update settings (scheduled run)
+
+**Found by reading the installer path end to end** (CI can't run). The start-up task runs `pythonw.exe launcher.py`,
+and the launcher starts the app with the same `pythonw.exe`, where `sys.stdout`/`sys.stderr` are `None`. uvicorn's
+default log formatter calls `sys.stdout.isatty()`, so `FastServer` raised `ValueError: Unable to configure formatter
+'default'` (reproduced locally). Result: `/v2` never answered after install, and `mis.py --self-test` failed, so every
+update would have rolled back.
+- `app/mis.py`: when `sys.stdout`/`sys.stderr` are `None`, point them at `os.devnull` (no change when a console exists).
+- `app/launcher.py`: new `launcher.py --installed <version> [<data folder>]`. It makes the version current; on an
+  upgrade the replaced version becomes `previous` and `channel`/`pinned` are kept; it writes `install.json`.
+- `installer/aifyn-mis.iss`: runs that as the first `[Run]` step (before the task starts the MIS) instead of the
+  Pascal `ssPostInstall` code, which overwrote `current.json` (losing channel, pin and previous) and hand-built JSON.
+- `app/_tests/test_installer.py`: +2 tests (self-test passes with `sys.stdout = sys.stderr = None`; `--installed`
+  fresh/upgrade/reinstall), +2 script checks. No snapshot changed; behaviour with a console is unchanged.
+
+**Tests:** 37/37 files exit 0, snapshots 87 passed, cloud 43 passed. CI not run (billing).
+
+## Earlier handoff (end of the 7 Dec 2026 12:37 UTC run)
+
+- **Nothing new could be finished:** CI is still blocked by GitHub billing (checked 12:37 UTC on the run for
+  6a35136: "The job was not started because recent account payments have failed or your spending limit needs to be
+  increased"). Every WORKPLAN task is done except P2-8 (needs the Windows CI build) and P2-9 (b)–(d) (wait for P2-8).
+- **Small P2-8 hardening:** `installer/build.ps1` now stops with a clear message when pip, the app packing step or
+  the version read fails (PowerShell's `$ErrorActionPreference = "Stop"` does not catch a native command's exit
+  code, so a failed wheel download would have gone on to build a broken installer). No app code changed.
+- **Tests (local, Linux):** baseline and after both **37/37 files exit 0**, snapshots **87 passed**, cloud
+  **43 passed**. CI not run (billing). The PowerShell change can't be run here; it only adds exit-code checks.
+- **Next step (unchanged):** owner fixes billing → read the `windows installer` job log of the latest `dev` run and
+  fix what fails (P2-8) → P2-9 (b)–(d) as listed in the previous handoff.
+
+## Earlier handoff (end of the 7 Dec 2026 08:37–09:xx UTC run)
+
+- **Done this run:** P2-9 part (a) only: `app/_tests/test_fastapi_server.py` pins, on the FastAPI server alone,
+  everything that only `test_server_parity.py` checked (pages, headers, 403/404 bodies, localhost guard, admin POSTs
+  without X-MIS, body limits, chunked / oversized / bad Content-Length, 204 instead of 500, 501 for other methods,
+  no /docs). Nothing removed yet.
+- **Still waiting:** P2-8 – GitHub Actions still refuses to start jobs (billing; checked 08:4x UTC: "recent account
+  payments have failed or your spending limit needs to be increased"). P2-9 parts (b)–(d) wait for P2-8.
+- **Next step:** once CI runs: read the `windows installer` job log of the latest `dev` run and fix what fails
+  (P2-8). Then P2-9 (b) delete the standard-library fallback, `MisServer`/`Handler` serving and `--legacy-server`,
+  and the `MIS_SNAPSHOT_SERVER=legacy` switch; (c) delete `test_server_parity.py` (its checks now live in
+  `test_fastapi_server.py`); (d) make `OPEN MIS.bat` print a clear message when FastAPI is missing (README already
+  documents the pip pins).
+- **No other WORKPLAN task is open.**
+
+## Earlier handoff (end of the 7 Dec 2026 04:37–05:5x UTC run)
+
+- **Done this run:** P4-2, P4-3, P4-4, P4-5, P4-6, P5-1, P5-2 (entries below). Every WORKPLAN task is now done
+  except the two that depend on CI.
+- **Partial / waiting (unchanged):** P2-8 Windows installer: written, never built in CI because GitHub Actions still
+  refuses to start jobs (billing; checked again at 05:24 UTC: "recent account payments have failed or your spending
+  limit needs to be increased"). P2-9 (remove the built-in server) waits for P2-8.
+- **Next step:** once the owner fixes billing, read the `windows installer` job log of the latest `dev` run and fix
+  what fails (P2-8); then P2-9: port what only `test_server_parity.py` covers into FastAPI-only tests, delete the
+  standard-library fallback and `--legacy-server`, retire the parity test, document `pip install -r
+  requirements.txt` in README_FOR_DEVELOPER.md and make `OPEN MIS.bat` say clearly when FastAPI is missing.
+- **Uncertain / worth a look:** the real Anthropic call (P4-4) has never run (no key) – check SQL quality on the
+  DEMO.md "avoid" questions first; with AI ticked, amount/days-filter questions go to the AI first (P4-5, PENDING);
+  P5-1 is deliberately thin (runner still in the Tally engine); P5-2 office access needs Windows Firewall permission
+  and a restart when switched on.
+- **Environment note:** this container started without FastAPI/uvicorn/httpx installed; the first baseline had
+  87 snapshot errors until `pip install -r requirements.txt -r cloud/requirements-dev.txt` (allowed packages).
+
+## Earlier handoff (end of the 7 Dec 2026 00:31–03:xx UTC run)
+
+- **Done this run:** P2-0, P2-1, P2-2, P2-3, P2-4, P2-5, P2-6, P2-7, P3-1, P3-2, P3-3, P3-4, P4-1 (entries below).
+- **Partial:** P2-8 Windows installer – written, portable parts tested; the Windows CI build and smoke test have
+  never run because GitHub Actions is not starting jobs ("recent account payments have failed or your spending limit
+  needs to be increased"). Next step: once CI runs, read the `windows installer` job log and fix what fails.
+- **Waiting:** P2-9 (remove the built-in server) needs P2-8 verified first.
+- **Next task:** P4-2 Business views (migration `0003_…sql` with read-only views + column descriptions; test known
+  answers against the engine), then P4-3 query guard, P4-4 cloud AI service (fake Anthropic client), P4-5 wiring,
+  P4-6 report, P5-1, P5-2.
+- **Uncertain / worth a look:** P2-1 wires only 3 of 6 settings (others "coming soon"); P3-4's PC-side WhatsApp
+  handler has no end-to-end PC test yet; the placeholder Ed25519 public keys (licence, updates) must be replaced
+  with the owner's; `cryptography==50.0.1` is pinned to what this environment had.
+- **Local pitfall:** importing `web_telegram`/`web_core` by hand from `app/` creates an empty
+  `app/data/mis_warehouse.db`, which breaks the suite; delete it.
+
 ## Status
 
 | Task | State |
@@ -21,16 +158,519 @@ Newest entry at the top. Each unattended run adds one entry.
 | P1-5 Book source and capabilities | done (6 Dec 2026) |
 | P1-6 Connector contract | done (6 Dec 2026) |
 | P1-7 Owner name to settings | done (6 Dec 2026) |
+| PR #1 (Phase 0–1) | merged to `main` 6 Dec 2026 (86ee621) |
+| P2-0 Housekeeping | done (7 Dec 2026) |
+| P2-1 Calculation settings | done (7 Dec 2026): 3 wired, 3 stored as "coming soon" |
+| P2-2 First-run setup and consent | done (7 Dec 2026) |
+| P2-3 Outbound registry and transparency page | done (7 Dec 2026) |
+| P2-4 AiFyn cloud skeleton | done (7 Dec 2026); not deployed |
+| P2-5 Licence | done (7 Dec 2026); placeholder public key |
+| P2-6 Heartbeat | done (7 Dec 2026) |
+| P2-7 Signed updates with rollback | done (7 Dec 2026); placeholder public key |
+| P2-8 Windows installer | done (26 Dec 2026) |
+| P2-9 Remove the built-in server | done (26 Dec 2026) |
+| P3-1 Relay in the cloud (Telegram) | done (7 Dec 2026) |
+| P3-2 PC relay client | done (7 Dec 2026) |
+| P3-3 Voice notes via the relay | done (7 Dec 2026): transcription on the PC |
+| P3-4 WhatsApp ready | done (7 Dec 2026); no account yet |
+| P4-1 Masker | done (7 Dec 2026) |
+| P4-2 Business views | done (7 Dec 2026) |
+| P4-3 Query guard | done (7 Dec 2026) |
+| P4-4 AI query service (cloud) | done (7 Dec 2026); no Anthropic key yet (fake client in tests) |
+| P4-5 Wire AI into Q&A | done (7 Dec 2026); off unless ticked + licence + cloud |
+| P4-6 Most-asked report | done (7 Dec 2026) |
+| P5-1 App sync through connectors | done (7 Dec 2026): thin (engine reached through the connector; runner still in the Tally engine) |
+| P5-2 Office-network access | done (7 Dec 2026); off by default; FastAPI server only |
 
 ## Blocked / questions
 
-(none open)
+- **GitHub Actions billing (owner):** jobs for pushes after 01:2x UTC on 7 Dec were not started ("recent account
+  payments have failed or your spending limit needs to be increased"). Fix in GitHub → Settings → Billing; until
+  then only local test results exist, and P2-8's Windows build can't be verified.
 
 **Q3 (P1-3) – decided 6 Dec 2026 in the owner's absence, option (a)**: the built-in standard-library server stays as an
 automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-server` forces it) until the Phase 2
 installer bundles FastAPI. Recorded in WORKPLAN P1-3. The owner can reverse this.
 
 (Q1 and Q2 of P0-6 were answered by the owner on 5 Dec 2026: see the entry below and WORKPLAN P0-6.)
+
+## 2026-12-07 UTC – P2-9 part (a): FastAPI-only server tests (scheduled run)
+
+**Why only part (a):** P2-9 removes the old server, which is only safe once the installer bundles FastAPI (P2-8),
+and P2-8 can't be verified while GitHub Actions is blocked by billing. Part (a) (port everything only the parity
+test covered into FastAPI-only tests) does not depend on that, so it is done now; nothing is removed.
+
+**What changed:** new `app/_tests/test_fastapi_server.py` (12 tests). It starts only `web_app.FastServer` on the
+synthetic books and asserts fixed values that both servers answered today: every page (200, content type,
+`no-store`, `nosniff`, exact Content-Length, no `Server` header, alias pages identical), API reads (200 JSON, the two
+validation errors, a raising route → 200 error JSON), 404 `not found` bodies (incl. `/v2/../companies`), no
+`/docs`/`/redoc`/`/openapi.json`, localhost guard (foreign Host → 403 for GET and POST), admin POSTs without `X-MIS`
+→ 403 and the unknown-action replies, `body_limit` per route, oversized and chunked bodies answered at once,
+non-numeric Content-Length → 4xx, route raising / sending nothing → 204, PUT/DELETE/OPTIONS/PATCH → 501 with no CORS
+header. No app code changed; no snapshot changed. The full test command's glob picks the file up.
+
+**Tests (local, Linux):** baseline 36/36 files exit 0, snapshots 87 passed, cloud 43 passed.
+After: **37/37 files exit 0** (36 + the new file), snapshots **87 passed**, cloud **43 passed**. CI not run (billing).
+
+## 2026-12-07 UTC – P5-2 Office-network access (scheduled run)
+
+- New `app/lan.py`: setting `lan_access` (config.json, default false; env `MIS_LAN_ACCESS=1` overrides). When on,
+  `mis.py` binds the FastAPI server to 0.0.0.0 (127.0.0.1 otherwise, exactly as before; the built-in server never
+  serves the network). Office PINs (4–8 digits) stored as salted PBKDF2 hashes in `data/lan_pins.json`; sessions in
+  memory (12 h, HttpOnly SameSite=Strict cookie `mis_lan`; a restart signs everyone out); 5 wrong tries per IP in
+  15 min → 429; revoking a person or changing their PIN ends their sessions.
+- `web_handler.Routes` now knows the peer address (`peer=`; FastAPI passes `request.client.host`, the old server its
+  client address). Requests from another computer go through `Routes._lan`: 403 unless switched on; `/login` page and
+  `POST /api/lan/login|logout`; otherwise a valid session; only GETs; only the new dashboard and its read-only APIs
+  (`lan.GET_PATHS`); `/api/ledger?id=` checked against the person's companies. The person's companies are applied
+  through a new context variable `web_core.ALLOWED_CIDS` read by `cids_from` and `visible_companies()` (used by
+  `/api/meta` and `/api/sync/status`, which also drops the sync log for them). This computer: unchanged (`_guard`
+  additionally requires a loopback peer). New `body_limit` for `/api/lan/login` (4 KB).
+- Access page: "Set / Change office PIN" button per person, shown only when office-network access is on
+  (`/api/access/people` adds `lan_pin` per person and `lan_access`); `POST /api/access/lan-pin {id, pin}` (empty pin
+  removes it).
+- New `_tests/test_lan.py` (FastAPI TestClient with local and office peer addresses, temp data folder): off by
+  default (403 from the network, this computer as before, Host check kept); on → sign-in required; only own company
+  in meta / sync status / ledger / search / ask; admin pages and 7 admin POSTs refused from the network; sign-out;
+  PIN change and revoke end sessions; too many tries; PINs hashed.
+- **Owner may want to know:** switching it on needs a restart and Windows Firewall permission for port 8766; it
+  works only with the FastAPI server (the installer bundles it). Recorded in docs/PENDING.md.
+
+**Tests:** full command 36/36 files exit 0; snapshots 87 passed; cloud 43 passed.
+
+## 2026-12-07 UTC – P5-1 App sync through connectors (scheduled run)
+
+- `web_core`: `CONNECTOR = TallyConnector(WH, CFG, log=...)` and `ENGINE = CONNECTOR.engine` (the same SyncEngine
+  object, so status, queue, `run_async`, `start_auto`, `client`, `stop_flag` are untouched). The Companies page
+  (`web_sync.tally_companies`) now lists books through `CONNECTOR.discover()`. Dropped the now-unused
+  `import tally_sync as S` from web_core (the module is still loaded through the connector).
+- New `_tests/test_app_connector.py` (temp data folder via AIFYN_DATA_DIR): ENGINE is the connector's engine;
+  the Companies page goes through discover.
+- **Kept deliberately thin:** the background runner (`run_async` kinds auto/items/backfill/full/deep, `start_auto`)
+  still lives in the Tally engine and calls Tally-specific steps (`backfill(new_only=True)`, `refill_items`). A
+  second source (e.g. Marg) will need that runner moved into a generic one driving `full/incremental/reconcile`;
+  not done now because it would change sync behaviour the snapshot/sync tests can't fully cover without real Tally.
+
+**Tests:** full command 35/35 files exit 0; snapshots 87 passed; cloud 43 passed.
+
+## 2026-12-07 UTC – P4-6 Most-asked report (scheduled run)
+
+- Cloud: `GET /api/admin/ai/questions?n=` (admin token; added in P4-4) ranks the masked questions by count, then
+  most recent, then text, with cached SQL, params, explanation; new `/admin/ai` page (holds no data; asks for the
+  admin token like `/admin`).
+- New `tools/promote_questions.py --top N (--url <cloud> with env AIFYN_ADMIN_TOKEN | --json <saved response>)`:
+  prints a Markdown checklist per question (count, masked text, what the rule should work out, cached SQL) and a
+  sample-question test stub with placeholder names from the synthetic books filled in. Questions the AI couldn't
+  answer stay in the list (rules wanted). `main(store=...)` reads a cloud store directly (tests).
+- New `cloud/tests/test_promote.py`: ranking, admin endpoint + page, the tool on a fake store (top-N cut, stub
+  compiles, filled sample question, --json input).
+
+**Tests:** full command 34/34 files exit 0; snapshots 87 passed; cloud 43 passed.
+
+## 2026-12-07 UTC – P4-5 AI help wired into Q&A (scheduled run)
+
+- New `app/qa_ai.py` (`Fallback`, `wants_ai`, `phrase`). `qa3.answer()` calls `qa3.AI_FALLBACK` (None by default =
+  rules only, exactly as before) after the rules; `web_telegram` installs it at start-up, so the dashboard Ask bar,
+  Telegram (own bot and relay) and WhatsApp all get it. It runs only when the rules return "could not understand"
+  (`ok` False, no intent) **or** the question has an amount/days filter the rules ignore ("more than 1 lakh",
+  "over 60 days", "1 lakh se zyada"), and only with consent `ai`, an activated and active licence and a cloud
+  address. Steps: mask (names of the asker's companies + Access people) → `POST /api/ai/query` through
+  `outbound` (new destination `aifyn_ai`, consent `ai`; shown on /transparency) → `qa_guard.run` limited to the
+  asker's companies → phrased answer (`intent: "ai"`, title/note "Worked out by AI: <explanation>"; one value →
+  "Label: ₹…"; rows → "N results" with names · amounts). An unclear name → "Did you mean X or Y?". Any failure
+  (offline, no key in the cloud, AI can't answer, guard refusal) → the rules' reply unchanged; `Fallback.last` keeps
+  the reason (no data).
+- **Guard change (P4-3):** base-table names are now refused only where they'd be a table (after FROM / JOIN / a
+  comma / an opening bracket), not as column names — the AI legitimately writes `COUNT(*) AS vouchers`.
+- New `_tests/test_qa_ai.py`: cloud app in-process (uvicorn, fake Anthropic) + qa3 on the synthetic books:
+  "Who owes us more than 1 lakh for over 60 days?" (DEMO.md "avoid") answered by the AI path with exactly the
+  customers worked out independently from the bills; the cloud saw only "who owes us more than AMOUNT_1 for over
+  sixty days"; second ask served from the cache; rules' reply unchanged with no tick / no licence / cloud down / no
+  address; a not-understood question goes to the AI; company limit holds. Snapshots unchanged (AI off by default).
+- **Owner may want to know:** with AI ticked, questions with "more than / over / above … <number>" now go to the AI
+  first even when the rules would have given an answer (the rules ignore such filters today).
+
+**Tests:** full command 34/34 files exit 0; snapshots 87 passed; cloud 40 passed.
+
+## 2026-12-07 UTC – P4-4 AI query service, cloud (scheduled run)
+
+- New `cloud/aifyn_cloud/ai.py`, mounted in `create_app` (new `ai_client=` for tests): `POST /api/ai/query`
+  (install auth) with `{question, views}` (`views` = `qa_views.describe()` from the PC). Refuses a question with
+  digits outside placeholders (400). Normalises it (spaces, case outside placeholders, trailing `?!.`), caches by
+  (normalised question, views version) under `ai:q:<sha256>`: a hit returns the stored SQL with no AI call; every ask
+  increments `count`. A miss calls Anthropic through `client.beta.messages.create` with model env `AIFYN_AI_MODEL`
+  (default `claude-sonnet-5-5`), the view descriptions in the system prompt, structured output (JSON schema
+  `{sql, params, explanation}`; forced tool use is not accepted by this model) and the server-side refusal fallback
+  (`fallbacks="default"`, beta `server-side-fallback-2026-07-01`). Refusal or non-SELECT → `sql: ""` ("can't
+  answer", also cached). Kept per question: masked text, views version, SQL, params, explanation, count, first/last
+  time. Daily limit per install: env `AIFYN_AI_DAILY_LIMIT` (default 200) → 429. No key → 503. Admin
+  `GET /api/admin/ai/questions` lists the most-asked (start of P4-6).
+- `cloud/requirements.txt`: `anthropic==2.16.0` (allowed package; imported only when `ANTHROPIC_API_KEY` is set);
+  checked that this SDK's `beta.messages.create` takes `fallbacks`, `output_config`, `betas`, `system`.
+- `cloud/tests/fakes.py`: `FakeAnthropic`. New `cloud/tests/test_ai.py` (8 tests): auth, cache hit avoids the call
+  and counts, views version in the key, unmasked refused and nothing kept, stored fields, rate limit per install,
+  not configured / bad answers / refusal, normalise.
+- **Uncertain:** the real Anthropic call has never run (no key; NEEDED_FROM_OWNER #10). First real test should check
+  the SQL quality on the `docs/DEMO.md` "avoid" questions.
+
+**Tests:** full command 33/33 files exit 0; snapshots 87 passed; cloud 40 passed.
+
+## 2026-12-07 UTC – P4-3 Query guard (scheduled run)
+
+- New `app/qa_guard.py`: `run(db_path, sql, mask_map, cids=None, today=None)` → `{columns, rows, truncated}` or
+  raises `Refused(why)`. Separate read-only connection (`file:…?mode=ro`, `PRAGMA query_only=1`, max string length
+  1 MB), a `sqlite3` authorizer (SELECT; READ only of the P4-2 views or of tables read inside a view's own definition;
+  function allow-list; recursive CTEs, PRAGMA, ATTACH and everything else denied), text checks (one statement, no
+  comments, no quoted names, no `main.`/`temp.`/`sqlite_`, no base-table names, WITH names may not be view/table
+  names, `LIMIT` only a plain number ≤ 500), 500-row cap (`truncated`), 2-second limit (progress handler).
+  Parameters: the SQL uses `:PARTY_1`, `:AMOUNT_1` (number from "1 lakh", "Rs 5,000" …), `:DATE_1` / `:DATE_1_FROM`
+  / `:DATE_1_TO` (YYYYMMDD from "Oct 2026", "FY 2025-26", "20/11/2026" …) and `:TODAY`, all bound on the PC from the
+  mask map; any other parameter is refused. `cids` limits to the asker's companies by shadowing each view with a
+  CTE filtered on company_id (added beyond the task text: the bots serve people who see only some companies).
+- Found while building it: SQLite reports a CTE like a view to the authorizer, so a CTE named `v_sales` could have
+  read base tables; hence the WITH-name and base-table-name checks. When SQLite flattens a view for `COUNT(*)` it
+  reports a no-column read of a base table without the view name; that one case is allowed (no data is read).
+- New `_tests/test_qa_guard.py`: 51 hostile queries refused and the database file byte-identical afterwards; slow
+  triple join stopped at 2 s; giant `printf` gives NULL; good queries (sales last month = engine, parties over
+  :AMOUNT_1, CTE by month, bills over 60 days, joins, LIKE); 500-row cap; dates/amounts parsing; company limit.
+
+**Tests:** full command 33/33 files exit 0; snapshots 87 passed; cloud 32 passed.
+
+## 2026-12-07 UTC – P4-2 Business views (scheduled run)
+
+- New migration `app/migrations/0003_business_views.sql`: read-only views `v_companies`, `v_ledgers`,
+  `v_journal_lines`, `v_sales`, `v_purchases`, `v_receipts`, `v_payments`, `v_ledger_balances`, `v_party_balances`,
+  `v_outstanding_bills` (from the bill-wise pending bills, with `age_days` to today), `v_item_lines`, `v_expenses`.
+  Dates come as `date` ('YYYY-MM-DD') and `ymd` (YYYYMMDD integer). Sales/purchases exclude GST (as the app does
+  today) with a separate `gst_amount`; receipts/payments follow the cash-flow rule (non-cash lines of vouchers that
+  touch cash/bank).
+- New `app/qa_views.py`: a plain-English description of every view and column (`VIEWS`, `VIEWS_VERSION`,
+  `describe()` = what will go to the cloud with a masked question). No data in either.
+- New `_tests/test_qa_views.py`: descriptions match the views column for column; no names in the view SQL or the
+  descriptions; on the synthetic books the views give the engine's figures: sales, purchases, expenses, collections,
+  supplier payments, total cash in/out for last month (one company and all), GST column, every ledger balance,
+  top customer owed and receivables/payables totals, item lines, bills.
+- This container had no FastAPI installed at the start (snapshots errored in the first baseline run); installed the
+  pinned `requirements.txt` + cloud requirements (allowed packages), after which the baseline is as recorded.
+
+**Tests:** full command 32/32 files exit 0; snapshots 87 passed; cloud 32 passed.
+
+## 2026-12-07 UTC – P4-1 Masker (scheduled run)
+
+- New `app/qa_mask.py`: `Masker(masters).mask(question)` → `{"masked", "map", "clarify"}`. Names first (longest
+  span; exact core match, a distinctive word ≥ 4 letters that is not a generic accounting/business word, or a
+  same-length typo with the same first letter and similarity ≥ 0.88) → COMPANY / PARTY / LEDGER / ITEM / PERSON
+  placeholders (same value = same placeholder). Generic ledgers ("Cash", "Rent", "Sales") are not masked. Two or
+  more different masters for one span → `clarify` ("Did you mean X or Y?") and no masked text. Then absolute dates
+  → DATE_n (ISO, d/m/y, "20 Nov 2026", "Nov 2026", "5th March", FY "2025-26", bare years), amounts → AMOUNT_n
+  (₹/Rs/INR, lakh/crore/k, Indian commas, decimals, 3+ digits), small counts → words ("last three months", "top
+  ten", "sixty days"); any other digit → AMOUNT. No digits remain outside placeholders. `masters_from(wh, cids,
+  people)` reads companies, ledgers (debtors/creditors = PARTY), items (`inv_lines`) and Access names.
+- New `_tests/test_qa_mask.py`: 975 generated English/Hinglish questions over the synthetic masters (no full name
+  or distinctive word survives, no digit outside placeholders, every placeholder maps back), exact examples, generic
+  words untouched, ambiguity ("plywood" → Plywood 12mm / 18mm / Alpha Plywood; "Alpha" → two parties), typo.
+
+**Tests:** full command 31/31 files exit 0; snapshots 87 passed; cloud 32 passed.
+
+## 2026-12-07 UTC – P3-4 WhatsApp ready, no account yet (scheduled run)
+
+- `cloud/aifyn_cloud/whatsapp.py`: `GET /api/whatsapp/webhook` (verify handshake with `WHATSAPP_VERIFY_TOKEN`),
+  `POST` (checks `X-Hub-Signature-256` with `WHATSAPP_APP_SECRET`; 503 unset). `JOIN <code>` links the number via
+  the same link codes (`POST /api/relay/link-code` with `channel: whatsapp` returns `JOIN <code>` and a wa.me link
+  with `WHATSAPP_BUSINESS_NUMBER`); linked numbers' messages (text; audio with its bytes) go into the same
+  per-install queue; unknown numbers get the "send JOIN code" reply. Sending through `POST /api/relay/send` with
+  `channel: whatsapp`, methods text / image / brief, only to numbers linked to that install; Graph API sender
+  (`WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`). 24-hour window tracked per number: a proactive `brief` outside it
+  uses the template `WHATSAPP_TEMPLATE_DAILY_BRIEF` (language en) or answers "brief not sent: outside 24 h and no
+  template". Numbers are stored only as sha256 hashes (the plain number exists only in queued messages until the PC
+  acks them).
+- PC: `RelayApi` passes WhatsApp events to `whatsapp_handler` (the existing WhatsApp bot `web_people.BOT`, replies
+  via `wa_send`); link events bind the number with `access.try_link` (as typing the code). Covered by imports and the
+  full suite, **not** by an end-to-end PC test yet (cloud side is fully tested).
+- `docs/WHATSAPP_SETUP.md`: every step and cost (Meta business verification, WABA, number, system-user token, phone
+  number ID, app secret, webhook, template approval, per-conversation pricing) and the BSP alternative (what changes
+  in code). NEEDED_FROM_OWNER #9 lists each env value.
+- `cloud/tests/test_whatsapp.py` (fake Graph API): verify handshake, signature check, JOIN link, in/out incl.
+  voice, other install refused, only hashes after delivery, unknown number reply, template outside 24 h.
+
+**Tests:** full command 30/30 files exit 0; snapshots 87 passed; cloud 32 passed.
+
+## 2026-12-07 UTC – P3-2 PC relay client and P3-3 voice notes via the relay (scheduled run)
+
+- `app/relay_client.py`: `RelayApi` has the same calls as `telegram_bot.Api`, so the bot's answer and render
+  pipeline is unchanged: `getUpdates` = long poll of `GET /api/relay/pull` (acked at once, like the bot's offset),
+  sends = `POST /api/relay/send` (photos/documents base64), `getMe`/`deleteWebhook`/`setMyCommands` answered locally,
+  `getFile`/`download` serve voice bytes that came with the message. `link` events bind the chat to the person
+  (`bind_link` uses the person's access code locally; the cloud only sees the person's id). Needs consent `relay`
+  and an activated licence; calls go through `outbound` (new destination `aifyn_relay`).
+- `telegram_bot.TelegramBot.consent_feature` ("telegram" / "relay") is what the polling loop checks; nothing else in
+  the bot changed. `web_telegram`: mode file `data/telegram_mode.json` ("own" default = as before, or "relay");
+  `apply_telegram_mode()` swaps the bot's api/token source; `POST /api/telegram/mode` {mode, consent},
+  `POST /api/telegram/relay-link` {id}; `/api/telegram/status` adds `mode` (+ `relay_why` in relay mode). Daily
+  briefs and alerts use the same bot object, so they go through the relay in relay mode.
+- Telegram setup page: "Which bot" card (own bot / AiFyn bot (relay) with its consent tick). Access page: "AiFyn bot
+  links" card in relay mode (pick a person → one-time 15-minute link). No QR code (the standard library can't make
+  one simply); the link is shown.
+- **P3-3:** the cloud webhook fetches the voice file and passes the bytes in the queued message (not stored); the PC
+  transcribes with the existing offline faster-whisper. Recorded in `docs/ARCHITECTURE.md`.
+- New `app/_tests/test_relay_client.py`: cloud app in-process (uvicorn, in-memory store, fake Telegram via
+  httpx MockTransport) + PC bot with `RelayApi` on the synthetic books: link made on the PC and opened in the chat →
+  the question gets **the same text as the own-bot mode**; not delivered twice; a voice note goes end to end with a
+  stubbed transcriber; nothing moves without the tick; withdrawing stops it. Pages checked in a browser.
+- Local pitfall hit and cleaned: importing `web_telegram` from `app/` by hand creates `app/data/mis_warehouse.db`
+  (empty) and breaks the suite; removed it before the run.
+
+**Tests:** full command 30/30 files exit 0; snapshots 87 passed; cloud 27 passed (then a 3-line error-message
+tidy in `/api/telegram/relay-link`, re-checked with test_relay_client, test_server_parity, test_outbound,
+test_package).
+
+## 2026-12-07 UTC – P3-1 Relay in the cloud, Telegram (scheduled run)
+
+- **P2-9 skipped for now:** it removes the built-in server "after P2-8 every install bundles FastAPI"; P2-8's
+  Windows build is not verified yet (CI not running), so the fallback stays. P2-9 is next once P2-8 is green.
+- `cloud/aifyn_cloud/relay.py`: `POST /api/telegram/webhook` (header `X-Telegram-Bot-Api-Secret-Token` =
+  `TELEGRAM_WEBHOOK_SECRET`; 401 wrong, 503 unset). `POST /api/relay/link-code` (install auth, `person_ref` = the PC's
+  person id, never a name; 15-min one-time code; link `https://t.me/<TELEGRAM_BOT_USERNAME>?start=<code>`).
+  `/start <code>` maps the chat to the install (`relay:chat:telegram:<chat>`), queues a `link` event and replies
+  "Linked". Other messages from linked chats are queued as the raw Telegram update (so the PC can reuse
+  `telegram_bot`'s pipeline); unknown chats get the "send your link" reply. Queue per install (hash + order list,
+  24 h TTL, expired items dropped on pull, deleted on ack). `GET /api/relay/pull` (long poll up to 25 s),
+  `POST /api/relay/ack`, `POST /api/relay/send` (allowed Bot API methods only; only to chats linked to the calling
+  install, except answerCallbackQuery; photo/document as base64 → multipart). Sender `TelegramSender` uses
+  `TELEGRAM_BOT_TOKEN`. Bodies never logged or kept after delivery. Voice: the webhook fetches the file and puts the
+  bytes in the queued event (for P3-3).
+- `tools/set_webhook.py` prints the `setWebhook` call (nothing sent).
+- `cloud/tests/test_relay.py` with a fake Telegram (`tests/fakes.py`, httpx MockTransport): link → message in →
+  pull → ack → reply out; code one-time and 15-min expiry; queue 24 h expiry; wrong/missing secret; unknown chat
+  reply; replies only to own chats and allowed methods; photo upload; bodies not logged.
+
+**Tests:** cloud 27 passed. App code unchanged since the last full run (29/29, 87 snapshots), so the app suite was
+not re-run for this cloud-only commit; it runs again with P3-2.
+
+## 2026-12-07 UTC – P2-8 Windows installer (scheduled run; partial)
+
+- `installer/aifyn-mis.iss` (Inno Setup 6): admin install to `%ProgramFiles%\AiFyn\MIS` (python\, launcher.py,
+  versions\<version>\), data folder `%ProgramData%\AiFyn\MIS\data` written to `install.json` (the launcher now
+  reads it for `AIFYN_DATA_DIR`), `current.json` set to the installed version; desktop shortcut "MIS Tool by AiFyn"
+  → http://127.0.0.1:8766/v2; optional components voice / charts (pip during install); before an upgrade it stops
+  only the Python processes started from the install folder; uninstall asks "Also remove your data?" (default No,
+  silent = keep).
+- `installer/build.ps1`: embeddable Python 3.12.10 (`._pth` opened for site-packages), win_amd64 wheels for the
+  pinned fastapi/uvicorn/pydantic/cryptography + pip, the app via `build_release.build_zip()` (same exclusions as
+  update packages), then ISCC. `installer/register-task.ps1`: scheduled task "AiFyn MIS" at boot, hidden, SYSTEM,
+  restart every minute on failure; `-Stop` / `-Remove`.
+- `installer/migrate_old.py`: finds a 29 Nov install's `app\data\mis_warehouse.db` (Desktop, Documents,
+  Downloads, OneDrive, user folder, top of each drive; 3 levels), copies the newest into the new data folder only if
+  it has no books; never changes the old folder; prints no paths.
+- CI: new job **windows installer** (Inno Setup via choco, build, sign only when `WINDOWS_CERT_PFX_BASE64` exists,
+  silent install → `/v2` 200 → silent uninstall → task gone, data kept; uploads the .exe as an artifact).
+- `docs/INSTALLER.md`. New `app/_tests/test_installer.py`: migration (newest, old untouched, never overwrites,
+  depth limit, command line), launcher takes the data folder from install.json, script essentials.
+- **Not verified:** the Windows build and smoke test (no Windows here; GitHub Actions is not starting jobs because
+  of the account's billing). The task's done-check (CI artifact + smoke test) is still open. Next run: once CI runs,
+  read the job log and fix what fails.
+
+**Tests:** full command 29/29 files exit 0; snapshots 87 passed; cloud 21 passed.
+
+## 2026-12-07 UTC – P2-7 Signed updates with rollback (scheduled run)
+
+- **Data folder:** `AIFYN_DATA_DIR` (default `app/data`, so current installs are unchanged): `web_core.DATA` and
+  `data_path()` (config `db_path` "data/…" resolves under it), access.db, WhatsApp settings, Telegram token,
+  owner settings, licence, calc settings, consent; company-removal backups go to `DATA/_backup` only when the env
+  var is set. Checked: `AIFYN_DATA_DIR=<tmp> python mis.py --self-test` writes only there.
+- **Layout** (installer-managed installs only, env `AIFYN_INSTALL_ROOT`): `versions/<v>/` + `current.json`
+  {current, previous, pending, pinned, channel, last_failure}. Without the env var updates are off ("not installed
+  with the AiFyn installer" on Owner settings).
+- `app/version.py` (`VERSION = "0.1.0"`). `app/updater.py`: check (needs consent `updates`; skipped when pinned) →
+  cloud `GET /api/update/check` → manifest verified with `UPDATE_PUBLIC_KEY` (**placeholder**, private key never
+  kept; NEEDED_FROM_OWNER #5) → download (outbound destination `aifyn_updates`, max 200 MB) → sha256 → safe unzip
+  (no absolute paths, `..`, or `data/`; must contain `mis.py`) into `versions/<v>/` → `pending`. Owner actions: set
+  channel (stable / pilot), pin an installed version, roll back (pending + pinned = previous), check now.
+- `app/launcher.py` (the installer puts it at the install root and starts it): switches to `pending`, runs the new
+  version's `mis.py --self-test` (warehouse opens and migrates, server answers `/v2`), keeps one previous version,
+  and on failure switches straight back and records `last_failure` (heartbeat sends `errors.update_failed`). The app
+  (`mis.update_loop`) checks every 6 h and exits with code 75 at a quiet time (01:00–04:59, no sync) when a version
+  is pending; the launcher loops.
+- `tools/build_release.py`: zip of `app/` (no data, tests, caches, models, backups; fixed timestamps) + signed
+  manifest {kind aifyn-update, version, sha256, min_from_version, channel, notes} with `AIFYN_UPDATE_SIGNING_KEY`.
+- Owner settings: **Updates** card (running / previous / waiting / pinned / last problem, channel, check now, roll
+  back, pin) via `POST /api/owner/update`.
+- Tests `app/_tests/test_updater.py` (key pair + local HTTP server): good update applies and only one previous
+  version is kept; bad signature (nothing downloaded), bad sha256 and failing self-test leave / restore the old
+  version; pin and roll back; no consent → no request; unsafe zip refused; a **real release of this app** staged and
+  self-tested with data in `AIFYN_DATA_DIR`. Checked by hand that a corrupt warehouse makes `--self-test` exit 1.
+- Also fixed (CI, Windows, from P2-1): `calc_settings` cache now keys on (mtime_ns, size); Windows file times are
+  coarse and a quick rewrite was missed (`test_calc_settings` failed on windows-latest at e170130).
+
+**Tests:** full command 28/28 files exit 0; snapshots 87 passed; cloud 21 passed.
+**CI note:** GitHub Actions runs for 4e5c93b did not start: "recent account payments have failed or your spending
+limit needs to be increased" (owner: GitHub → Settings → Billing). Local results above are the evidence for now.
+
+## 2026-12-07 UTC – P2-6 Heartbeat (scheduled run)
+
+- **App** `app/heartbeat.py`: `build()` makes the body from an explicit allow-list (`ALLOWED`, `BOOK_ALLOWED`):
+  install id, app version, OS, uptime, books count, per book only its position, source, last sync time and state
+  (ok / stale after 2 days / never / disabled), error counts by kind (failed outbound calls per destination from the
+  outbound log, `sync` when the last sync errored), update channel (config `update_channel`, default stable).
+  Odd values are dropped (non-time `last_sync` → null, odd source → "other"). `Heartbeat.send_once()` sends only if
+  consent `heartbeat` is ticked **and** the licence is activated (install id + secret); goes through `outbound`
+  (new destination `aifyn_heartbeat`, consent heartbeat). Thread started in `mis.main` (first after 2 min, then
+  every 6 hours).
+- **Cloud** `cloud/aifyn_cloud/heartbeat.py`: `POST /api/heartbeat` (install auth; pydantic models with
+  `extra="forbid"`, patterns on every string, install id must match the token); keeps `hb:latest:<id>` and a history
+  list trimmed to 30 days; `GET /api/admin/installs` (version, channel, OS, books, last seen, hours since, sync
+  health, errors), `/api/admin/installs/{id}/history`, and `/admin` (static page that asks for the admin token and
+  calls the JSON endpoint; holds no data itself).
+- Tests: `app/_tests/test_heartbeat.py` (allow-list on the synthetic books: no company-name word, no number ≥ 10^7
+  outside timestamps; refuses without tick / without licence; with both it arrives at the in-process cloud and is
+  listed; withdrawing stops it); `cloud/tests/test_heartbeat.py` (store + list, allow-list refusals, 30-day history).
+- Also committed here (tested, part of P2-7): cloud `updates.py` (`POST /api/admin/update/publish`, `GET
+  /api/update/check`) and `cloud/tests/test_updates.py`.
+
+**Tests:** full command 27/27 files exit 0; snapshots 87 passed; cloud 21 passed.
+
+## 2026-12-07 UTC – P2-5 Licence (scheduled run)
+
+- **Cloud** (`cloud/aifyn_cloud/licence.py`, `signing.py`): `POST /api/admin/licences` (client label, seats = PCs,
+  companies, expiry) returns a key `AIFYN-XXXX-XXXX-XXXX-XXXX` once (only its sha256 is stored); `GET` lists them;
+  `POST /api/admin/licences/{id}/revoke`. `POST /api/licence/activate` {key, fingerprint (sha256 hex), app_version}
+  checks key / revoked / expiry / seats (same PC may re-activate) and returns install id + secret (hash kept) and a
+  **signed licence file** `{"v":1,"payload":b64url(json),"sig":b64url(Ed25519)}` (env `AIFYN_LICENCE_SIGNING_KEY`;
+  missing → 503 and nothing is created). `POST /api/licence/refresh` (install auth) re-signs with today's date.
+- **App** (`app/licence.py`): `IssuedLicence` (file `data/licence.json`), verifies offline with the embedded
+  `LICENCE_PUBLIC_KEY` (**placeholder**: generated here, private key never kept; owner replaces it, see
+  NEEDED_FROM_OWNER #4). States: none (no file = old behaviour, `Ops.licence()` output identical, so the meta snapshot
+  is unchanged), valid, expired (paused), invalid (tampered / other key / other PC's fingerprint / wrong kind →
+  paused), cannot_check (no `cryptography` → works, with a note). More than 30 days since the file was issued →
+  warning only (banner on every page + Owner settings), never stops reading or deletes data. `ops.Ops.licence()`
+  returns the stricter of the local switch and the issued licence (`licence.combine`). Fingerprint = sha256(host name
+  + OS install id). Activation and the daily renewal (`mis.licence_refresh_loop`) go through `outbound` (new
+  destination `aifyn_licence`, no consent needed: only the key and the hash are sent). Cloud address: config
+  `aifyn_cloud_url` or env `AIFYN_CLOUD_URL` (NEEDED_FROM_OWNER #12).
+- Owner settings → Licence: AiFyn licence line, note, and an **Activate** box (`POST /api/owner/licence-activate`).
+- `tools/keys.py` prints an Ed25519 key pair (stdout only).
+- Packages: `cryptography==50.0.1` added to `requirements.txt`, pyproject `server`/`dev`, `requirements-dev.txt`
+  (+ `httpx==0.28.1` for the in-process cloud in app tests) and `cloud/requirements.txt`.
+- Tests: `cloud/tests/test_licence.py` (admin auth, activate + verify signature, refresh, seats, expiry, revoke, bad
+  keys, no signing key); `app/_tests/test_licence.py` (key pair made in the test: valid, tampered, other key, other
+  PC, wrong kind, expired, 30/31-day grace, local switch wins / issued wins, no file = old output, and activation +
+  refresh against the cloud app run in-process with uvicorn).
+
+## 2026-12-07 UTC – P2-4 AiFyn cloud skeleton (scheduled run; nothing deployed)
+
+- New `cloud/`: `api/index.py` (Vercel entry), `vercel.json` (region `bom1`, all paths → the function),
+  `requirements.txt` (fastapi, pydantic, httpx; cryptography from P2-5), `aifyn_cloud/` package: `main.create_app()`
+  (docs/openapi off, `GET /api/health`, access log with route template only), `store.py` (`MemoryStore` and
+  `UpstashStore` over the Upstash REST API with env `KV_REST_API_URL` / `KV_REST_API_TOKEN`; same methods: strings
+  with expiry, counters, lists, sets, hashes, scan), `auth.py` (admin bearer `AIFYN_ADMIN_TOKEN`, refused with 503
+  when unset; install bearer `<install id>.<secret>`, only sha256 of the secret stored), `logs.py` (scrubber masks
+  bearer tokens, `token=`/`secret=` values, Telegram bot tokens, e-mails, digit runs of 7+).
+- Tests (`cd cloud && python3 -m pytest -q`): both store backends (Upstash through an `httpx.MockTransport` fake),
+  health, admin/install auth, scrubber, request log without body/query, cloud imports nothing from `app/`,
+  vercel.json region. CI: new job `cloud` in `.github/workflows/tests.yml`. `docs/CLOUD_SETUP.md`: Vercel project
+  (root `cloud/`), Upstash, env vars, how to check `/api/health`.
+- Without the Upstash variables the cloud uses the in-memory store (logged warning; `/api/health` says `"store":
+  "memory"`), which is fine for tests but forgets everything on Vercel cold starts.
+
+## 2026-12-07 UTC – P2-3 Outbound registry and transparency page (scheduled run)
+
+- New `app/outbound.py`: `DESTINATIONS` (telegram → api.telegram.org, whatsapp → graph.facebook.com, sheet →
+  script.google.com, ollama → this PC; name, host, what is sent, consent needed) and `outbound.urlopen(dest, req,
+  timeout, check_consent=True)`: unknown destination or unticked consent → `NotAllowed` before anything is sent.
+  Each call is logged as metadata only (time, destination, bytes out/in, ok or the error's class name) in a ring
+  buffer of 500; never URLs (Telegram URLs carry the token), bodies, names, amounts or numbers.
+- Routed through it: `telegram_bot.Api.call` / `download`, `whatsapp._req`, `ops.Ops.post` (Sheet), the optional
+  local Ollama calls in `mis_qa.py`. Telegram `getMe` (token check, no business data) skips the consent check.
+- New `/transparency` page + `/api/transparency` (destinations with allowed yes/no, consent state, recent calls),
+  linked from Owner settings → What leaves this PC.
+- New `_tests/test_outbound.py`: static scan fails if any app module other than `outbound.py` opens a connection
+  (allow-list with reasons: Tally connector modules, `connector_panel.py`, `mis.py` / `web_core.py` localhost/Tally
+  checks, `web_app.py` listening socket); refusals; metadata-only log (token, chat id, amount, party, URL absent);
+  ring buffer 500; failures logged; page renders.
+
+**Tests:** full command 25/25 files exit 0; snapshots 87 passed.
+
+## 2026-12-07 UTC – P2-2 First-run setup with consent tick boxes (scheduled run)
+
+- New `app/consent.py`: `data/consent.json` = `{"features": {f: {"granted", "at", "text_version"}}, "confirmed"}`;
+  7 features (telegram, relay, whatsapp, sheet, ai, heartbeat, updates), each with a plain-words text of what leaves
+  the PC and where. `consent.allowed(f)` is checked right before sending: `telegram_bot.Api.call` (every method
+  except `getMe`, which only checks a token) and `Api.download`, the bot's polling loop (waits with state "waiting for
+  the owner's consent" instead of polling), `whatsapp._req`, `ops.Ops.post` (Sheet). Relay/AI/heartbeat/updates
+  don't exist yet; their tasks will call `allowed()`.
+- **Fresh install** (no consent file, no books): `/v2` answers a tiny page that redirects to **`/first-run`**:
+  owner's name(s), Tally port (saved to `config.json` and the running sync client), one tick box per feature
+  (`POST /api/owner/first-run`).
+- **Existing installs**: on first start (`mis.main` → `web_owner.consent_startup`) features already on (Telegram
+  token, WhatsApp enabled, Sheet enabled with an address) are written as granted with `text_version` 0 and
+  `confirmed: false`; `/v2` shows a banner linking to Owner settings → **What leaves this PC** (new card with all
+  boxes; "Save choices" confirms and removes the banner). Unticking stops a feature at once.
+- **New switch-ons need the tick**: Telegram setup page, the Sheet card and the WhatsApp form have an "I agree: …"
+  box; the POSTs take `consent: true` (`/api/telegram/token`, `/api/owner/sheet`, `/api/access/settings`).
+- **Behaviour change (on purpose, this task):** saving a Telegram token / switching on the Sheet without the tick no
+  longer sends anything. Tests adjusted accordingly, nothing weakened: `test_telegram` saves the token with
+  `consent: true`; `test_night` switches the Sheet on with `consent: true` and gives its in-process brief bot a
+  consent file. New `_tests/test_consent.py` (unit: refuse without consent for Telegram/WhatsApp/Sheet, grant then
+  withdraw, existing install adopted once; app: fresh copy → `/first-run` → saved; copy with books + env token →
+  bot polls, banner, withdrawing stops polling, Sheet without tick sends nothing). Checked pages in a browser.
+
+**Tests:** full command 24/24 files exit 0; snapshots 87 passed.
+
+## 2026-12-07 UTC – P2-1 Per-client calculation settings (scheduled run)
+
+- New `app/calc_settings.py` (`CalcSettings`, file `data/calc_settings.json`: install-wide `defaults` + per-company
+  overrides; bad values refused on save, ignored when hand-edited). `web_core.CALC` is attached to `AN.calc`;
+  `Analytics.version()` appends a fingerprint of the settings (empty when there are none, so today's cache key is
+  unchanged), so a change shows at once.
+- Owner settings: new card **How figures are worked out** ("Settings for" all companies or one company; "as before"
+  marks today's rule; `POST /api/owner/calc` `{company_id, values}`; `/api/owner/settings` has `calc` and
+  `calc_companies`).
+- What the code did before (now the defaults): sales from the sales ledgers = **excluding GST**; ageing is **FIFO**
+  everywhere (no bill-wise data is synced); the Customers/Suppliers screens call **over 90 days** overdue (Q&A uses
+  30/60/90 from the question); the FY starts in **April** (hard-coded in ~15 places); credit/debit notes are
+  **netted**; no expiry data.
+- **Wired:** `gst_in_sales` = including → `Analytics.pl` sales add the GST credited in vouchers that have a sales line
+  (profit still worked out without GST; only P&L `sales`, not the monthly table or item views).
+  `overdue_after_days` (30/60/90/180, bucket edges) → the overdue figure on the Customers/Suppliers screens; when not
+  90 the summary carries `overdue_days` and the v2 labels read "Over N days" (3 labels in `mis_dashboard_v2.html`;
+  the party table column still says 90 because the per-party figure is still 90+). `expiry_window_days` → books
+  without the `stock` capability show "not available: these books have no batch/expiry data" (all Tally books).
+- **Stored, shown "coming soon":** `ageing_method` bill_wise (needs bill allocations from Tally), 
+  `financial_year_start_month` (April is hard-coded in many modules; changing it safely is its own task),
+  `returns_treatment` separate (needs a split of credit/debit notes in the summaries).
+- New `_tests/test_calc_settings.py` (6 tests): no settings = identical figures and cache key; GST-inclusive sales >
+  exclusive with profit unchanged, per company; overdue grows as the period shortens, total unchanged; company
+  override vs combined view; bad values; expiry note. Checked the page in a browser (save works, no JS errors on /v2).
+
+**Tests:** full command 23/23 files exit 0; snapshots 87 passed.
+
+## 2026-12-07 UTC – P2-0 Housekeeping (scheduled run)
+
+- (a) `requirements.txt`: faster-whisper and matplotlib are now comments with the install commands (`pip install
+  ".[voice]"` / `".[charts]"`); pyproject extras unchanged.
+- (b) FastAPI (`web_app._read_body`): the body is read only when `Content-Length` is between 1 and the route's limit
+  (`web_handler.body_limit`: voice 15 MB, access 1 MB, owner/telegram/companies-remove/stock 64 KB, others 0), and
+  reading stops at `Content-Length`. No `Content-Length` (e.g. chunked) → nothing is read; the routes then see no
+  body, exactly as on the built-in server. Same status/body as the built-in server.
+- (c) A route that raises or sends nothing: the built-in server closes the connection without a reply; uvicorn
+  cannot do that (it would send 500), so FastAPI now answers **204 No Content** (with the usual no-store/nosniff
+  headers) and prints the traceback. (A non-numeric `Content-Length` is refused by uvicorn itself with 400.)
+- New tests in `test_server_parity.py`: oversized `Content-Length` with a short body answered at once on both
+  servers (and same body); unfinished chunked body answered at once; raising / silent route → 204. Checked they fail
+  on the old `web_app.py` (6 errors, 1 failure).
+
+**Tests (cloud, Linux, Python 3.13, pinned fastapi/uvicorn/pydantic/pytest):** full command 22/22 files exit 0;
+snapshots 87 passed (baseline at start of run: the same).
+
+## 2026-12-06 UTC – plan for Phase 2–5 written (interactive session)
+
+- PR #1 merged to `main` (owner asked; CI green on both jobs). New work continues on `dev`; runs open a new PR.
+- Owner answered the open questions; decisions are recorded at the end of WORKPLAN.md and in docs/PENDING.md.
+- WORKPLAN.md now has P2-0 … P5-2. CLAUDE.md's unattended-run rules changed: keep going task after task in each
+  run, push after every task, and never stop for a missing account or key (use a placeholder and add it to
+  `docs/NEEDED_FROM_OWNER.md`).
+- No code changed; tests not re-run (docs only).
+- Next: P2-0.
 
 ## 2026-12-06 UTC – review fixes, AiFyn page titles, demo kit (interactive session)
 

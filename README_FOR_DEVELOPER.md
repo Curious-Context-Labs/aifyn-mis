@@ -78,7 +78,7 @@ Sync state: `month_state`, `chk_month`, `sync_log`, `kv`, `vtypes`.
 
 ## 3. How to install and run
 
-1. Install **Python 3.10 or later** (python.org, tick "Add to PATH"). The owner's PC runs 3.14.6. The core app uses only the standard library. The web server is FastAPI + uvicorn when installed (`py -m pip install fastapi==0.163.2 uvicorn==0.54.0 pydantic==2.14.3`, the pins in requirements.txt); without them `mis.py` uses the built-in server, and `py mis.py --legacy-server` forces it.
+1. Install **Python 3.10 or later** (python.org, tick "Add to PATH"). The owner's PC runs 3.14.6. Then install the packages the app needs, once, from this folder: `py -m pip install -r requirements.txt` (FastAPI, uvicorn, pydantic, cryptography). Without them `mis.py` stops and prints this command. PCs set up with the Windows installer already have them.
 2. Unzip this folder to a working directory. Keep the `OPEN MIS.bat` files at the top level, next to `app\`.
 3. Optional, for Telegram voice notes and charts (needs internet, one time, about 0.6 GB):
    - Double-click `INSTALL TELEGRAM VOICE.bat`

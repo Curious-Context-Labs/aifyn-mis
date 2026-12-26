@@ -86,6 +86,12 @@ details summary{cursor:pointer;color:var(--ink2);font-weight:600}
   <div id="tgbody"></div>
 </div>
 
+<div class="card" id="rlcard" style="display:none">
+  <div class="hd"><h2>AiFyn bot links</h2><span class="sp"></span><span class="muted small">Send a person their link; it works once, for 15 minutes.</span></div>
+  <div class="row"><select id="rlwho"></select> <button class="btn pri" id="rlmake">Make link</button></div>
+  <div class="url" id="rlout" style="margin-top:8px"></div>
+</div>
+
 <details class="card" id="wacard">
   <summary><h2>WhatsApp (later, optional)</h2><span class="sp" style="flex:1"></span><span class="status"><span class="dot" id="wdot"></span><span id="wst">Checking…</span></span></summary>
   <div id="wbody" style="margin-top:14px"></div>
@@ -110,7 +116,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const when=s=>s?new Date(s).toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
 const get=u=>fetch(u,{cache:"no-store"}).then(r=>r.json());
 const post=(a,d)=>fetch("/api/access/"+a,{method:"POST",headers:{"Content-Type":"application/json","X-MIS":"1"},body:JSON.stringify(d||{})}).then(r=>r.json());
-let P=[],COS=[],ST=null,TG=null,editing=null;
+let P=[],COS=[],ST=null,TG=null,editing=null,LANON=false;
 function err(m){const e=$("#err");e.textContent=m||"";e.style.display=m?"block":"none"}
 function copy(t,btn){navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>{if(btn){const o=btn.textContent;btn.textContent="Copied";setTimeout(()=>btn.textContent=o,1200)}})}
 function shareText(code){const u=(TG&&TG.username)||"";
@@ -124,7 +130,7 @@ function stCell(p){const t=(p.telegram||[])[0];
   if(p.status==="linked")return `<span class="tag linked">Linked (WhatsApp)</span>`;
   return `<span class="tag waiting">Waiting for /code</span>`}
 function ticks(sel){return COS.map(c=>`<label><input type="checkbox" value="${c.id}" ${sel.includes(c.id)?"checked":""}> ${esc(c.short)}</label>`).join("")||`<span class="muted">No companies in the MIS yet – fetch one on the Companies page first.</span>`}
-async function load(){const r=await get("/api/access/people");P=r.people;COS=r.companies;render()}
+async function load(){const r=await get("/api/access/people");P=r.people;COS=r.companies;LANON=!!r.lan_access;render()}
 function render(){
   if(!P.length){$("#people").innerHTML=`<div class="empty">No one has access yet. Click <b>Add person</b>, tick their companies, and you'll get a code to send them.</div>`;return}
   $("#people").innerHTML=`<table><thead><tr><th>Person</th><th>Companies</th><th>Code</th><th>Telegram</th><th>Status</th><th></th></tr></thead><tbody>`+
@@ -137,6 +143,7 @@ function render(){
    <td><div class="acts">
      <button class="btn sm" data-a="edit" data-id="${p.id}">Companies</button>
      ${p.status==="linked"?`<button class="btn sm" data-a="unlink" data-id="${p.id}" title="Remove the phone; the same code can be used once more">Unlink phone</button>`:""}
+     ${LANON&&p.status!=="revoked"?`<button class="btn sm" data-a="lanpin" data-id="${p.id}" title="For signing in from another computer in the office">${p.lan_pin?"Change office PIN":"Set office PIN"}</button>`:""}
      <button class="btn sm" data-a="regenerate" data-id="${p.id}" title="Old code stops working and their Telegram is unlinked">New code</button>
      ${p.status!=="revoked"?`<button class="btn sm dng" data-a="revoke" data-id="${p.id}">Stop access</button>`:`<button class="btn sm dng" data-a="delete" data-id="${p.id}">Remove</button>`}
    </div></td></tr>`).join("")+`</tbody></table>`}
@@ -151,13 +158,19 @@ $("#save").onclick=async()=>{const cos=[...document.querySelectorAll("#ticks inp
   err("");showCode($("#nm").value,r.code);$("#nm").value="";$("#nt").value="";$("#addform").classList.remove("on");load();loadLog()};
 document.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,id=+b.dataset.id;const p=P.find(x=>x.id===id);
   if(a==="copy")return copy(shareText(b.dataset.code),b);
+  if(a==="lanpin"){const pin=prompt(`Office PIN for ${p.name} (4 to 8 digits; leave empty to remove it). They sign in from another office computer with their access code and this PIN.`);
+    if(pin===null)return;const r=await post("lan-pin",{id,pin});if(!r.ok)return err(r.error);err("");return load()}
   if(a==="edit"){editing=id;return render()}if(a==="noedit"){editing=null;return render()}
   if(a==="savecos"){const cos=[...document.querySelectorAll(`[data-ticks="${id}"] input:checked`)].map(i=>+i.value);const r=await post("update",{id,companies:cos});if(!r.ok)return err(r.error);editing=null;err("");return load().then(loadLog)}
   const ask={regenerate:`Make a new code for ${p.name}? The old code stops working and their Telegram is unlinked.`,revoke:`Stop access for ${p.name}? They will get no more answers.`,
     unlink:`Unlink ${p.name}'s phone? They (or a new phone) can send the same code again.`,delete:`Remove ${p.name} from the list?`}[a];
   if(ask&&!confirm(ask))return;const r=await post(a,{id});if(!r.ok)return err(r.error);err("");if(r.code)showCode(p.name,r.code);load();loadLog()});
 /* ---- Telegram connection ---- */
-async function loadTG(){try{TG=await get("/api/telegram/status")}catch(e){TG=null}renderTG()}
+async function loadTG(){try{TG=await get("/api/telegram/status")}catch(e){TG=null}renderTG();renderRL()}
+function renderRL(){const on=TG&&TG.mode==="relay";$("#rlcard").style.display=on?"":"none";if(!on)return;
+  if(document.activeElement!==$("#rlwho"))$("#rlwho").innerHTML=P.filter(p=>p.status!=="revoked").map(p=>`<option value="${p.id}">${esc(p.name)}${p.note?" · "+esc(p.note):""}</option>`).join("")}
+$("#rlmake").onclick=async()=>{const r=await fetch("/api/telegram/relay-link",{method:"POST",headers:{"Content-Type":"application/json","X-MIS":"1"},body:JSON.stringify({id:+$("#rlwho").value})}).then(r=>r.json());
+  $("#rlout").innerHTML=r.ok?(r.link?`<span class="code">${esc(r.link)}</span>`:`Code: <span class="code">${esc(r.code)}</span>`):`<span class="bad">${esc(r.error||"Could not make a link")}</span>`};
 function renderTG(){const t=TG||{};const up=t.running&&t.state==="running";
   $("#tgdot").className="dot "+(up?"on":t.configured?"mid":"");
   $("#tgst").textContent=up?"Running"+(t.username?" – @"+t.username:""):t.configured?(t.state||"starting"):"Not set up yet";
@@ -192,9 +205,10 @@ function renderW(){const s=ST.settings,t=ST.tunnel;const con=s.connected;
     <div class="row2">${field("business_number","WhatsApp number people should message",0,"+91 …")}${field("brand","Name shown in replies",0,"MIS Tool")}</div>
     <details style="margin-bottom:12px"><summary class="small">Advanced: fixed web address</summary><div class="row2" style="margin-top:10px">${field("tunnel_token","Fixed tunnel token (Cloudflare)",1,"optional")}${field("public_url","Fixed address (https://…)",0,"optional")}</div></details>
     <label style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="w_enabled" ${s.enabled?"checked":""}> Answer WhatsApp messages (turn off to pause)</label>
+    <label class="small" style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px"><input type="checkbox" id="w_consent"> I agree: questions and answers (figures, party names) go through Meta's WhatsApp servers (graph.facebook.com) to the phones I connect. (Already ticked? See Owner settings → What leaves this PC.)</label>
     <button class="btn pri" id="wsave">Save</button> <span class="muted small" id="wsaved"></span>`+tun+
     `<div class="muted small" style="margin-top:12px">Received ${ST.channel.received} · sent ${ST.channel.sent}${ST.channel.errors?` · ${ST.channel.errors} could not be sent (${esc(ST.channel.last_error)})`:""} · voice notes: ${ST.voice?"understood on this PC":"people are asked to type"}</div>`;
-  $("#wsave").onclick=async()=>{const d={enabled:$("#w_enabled").checked};["token","phone_number_id","app_secret","business_number","brand","tunnel_token","public_url"].forEach(k=>d[k]=$("#w_"+k).value);
+  $("#wsave").onclick=async()=>{const d={enabled:$("#w_enabled").checked,consent:$("#w_consent").checked};["token","phone_number_id","app_secret","business_number","brand","tunnel_token","public_url"].forEach(k=>d[k]=$("#w_"+k).value);
     const r=await post("settings",d);$("#wsaved").textContent=r.ok?"Saved on this computer.":r.error;loadState()};
   $("#cpvt").onclick=e=>copy(s.verify_token,e.target);
   if($("#cpurl"))$("#cpurl").onclick=e=>copy($("#wurl").textContent,e.target);

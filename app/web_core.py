@@ -6,38 +6,53 @@ import json
 import os
 import socket
 import analytics as A
+import calc_settings as CS
 import mgmt as MG
 import qa3
 import ratios as RA
-import tally_sync as S
 import ux as UXmod
 import warehouse as W
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+# P2-7: data outside the version folder for installer-managed installs; default = app/data as before
+DATA = os.environ.get("AIFYN_DATA_DIR") or os.path.join(HERE, "data")
+
+
+def data_path(p):
+    """A config path: absolute stays; "data/..." goes under DATA; anything else is relative to the app folder."""
+    if os.path.isabs(p):
+        return p
+    q = p.replace("\\", "/")
+    return os.path.join(DATA, q[5:]) if q.startswith("data/") else os.path.join(HERE, p)
 
 
 DEFAULTS = {
     "server_port": 8766, "tally_default_host": "localhost", "tally_default_port": 9000,
     "db_path": "data/mis_warehouse.db", "auto_sync_minutes": 15, "deep_check_every_hours": 24,
     "sync_companies": [], "sync_request_timeout_s": 120, "sync_slow_chunk_s": 20, "sync_big_chunk_mb": 20,
-    "sync_pause_s": 0.15, "sync_single_request_below": 50000, "ollama": "off", "today_override": "",
+    "sync_pause_s": 0.15, "sync_single_request_below": 50000, "ollama": "off", "today_override": "", "lan_access": False,
     "display_name": "", "voice": "auto", "stop_old_versions": True, "whisper_model": "small", "whisper_model_dir": "models",
 }
 
 
+# Where this PC's own settings are saved. On an installed MIS that is the data folder, so an update (a new version
+# folder with a new config.json) keeps them; otherwise app/config.json as before.
+USER_CONFIG = os.path.join(DATA if os.environ.get("AIFYN_DATA_DIR") else HERE, "config.json")
+
+
 def load_config():
     cfg = dict(DEFAULTS)
-    p = os.path.join(HERE, "config.json")
-    if os.path.exists(p):
-        try:
-            cfg.update(json.load(open(p, encoding="utf-8")))
-        except Exception as e:
-            print("[mis] config.json could not be read:", e)
+    for p in dict.fromkeys((os.path.join(HERE, "config.json"), USER_CONFIG)):
+        if os.path.exists(p):
+            try:
+                cfg.update(json.load(open(p, encoding="utf-8")))
+            except Exception as e:
+                print("[mis] config.json could not be read:", e)
     return cfg
 
 
 CFG = load_config()
-WH = W.Warehouse(os.path.join(HERE, CFG["db_path"]))
+WH = W.Warehouse(data_path(CFG["db_path"]))
 
 
 def _ledger_fix_once():
@@ -49,20 +64,26 @@ def _ledger_fix_once():
         try:
             n = WH.dedupe_ledgers(c["id"]); WH.reclassify(c["id"])
             if n:
-                print(f"[mis] {c['name']}: merged {n} ledger(s) stored twice after a rename in Tally", flush=True)
+                print(f"[mis] company {c['id']}: merged {n} ledger(s) stored twice after a rename in Tally", flush=True)
         except Exception as e:
-            print("[mis] ledger repair skipped:", c.get("name"), e, flush=True)
+            print("[mis] ledger repair skipped: company", c.get("id"), type(e).__name__, flush=True)
     WH.kv_set("ledger_fix", "cc-dedupe-1"); WH.bump_data_version()
 
 
 _ledger_fix_once()
 AN = A.Analytics(WH)
+CALC = CS.CalcSettings(os.path.join(DATA, "calc_settings.json"))   # P2-1
+AN.calc = CALC
 MGM = MG.Mgmt(AN)
 RAT = RA.Ratios(MGM)
 UXM = UXmod.UX(AN, MGM, RAT, WH); UXM.names = CFG.get("company_display_names")
 import parties as PTmod
 PTY = PTmod.Parties(AN, MGM, UXM)
-ENGINE = S.SyncEngine(WH, CFG, log=lambda m: print("[sync]", m, flush=True))
+# P5-1: the app syncs through the connector contract (connectors/base.py). ENGINE is the Tally connector's own
+# engine (same object), so its status, queue, background runner and client stay exactly as before.
+from connectors.tally import TallyConnector  # noqa: E402
+CONNECTOR = TallyConnector(WH, CFG, log=lambda m: print("[sync]", m, flush=True))
+ENGINE = CONNECTOR.engine
 
 
 def today():
@@ -118,9 +139,20 @@ def co_suffix(cids, company_id):
     return ""
 
 
+# P5-2: a person signed in from the office network sees only their companies (None = this computer: all)
+import contextvars  # noqa: E402
+ALLOWED_CIDS = contextvars.ContextVar("allowed_cids", default=None)
+
+
+def visible_companies():
+    lim = ALLOWED_CIDS.get()
+    cos = WH.companies()
+    return cos if lim is None else [c for c in cos if c["id"] in lim]
+
+
 def cids_from(qs):
     v = (qs.get("c", [""])[0] or "").strip()
-    allc = [c["id"] for c in WH.companies()]
+    allc = [c["id"] for c in visible_companies()]
     if not v or v == "all":
         return allc
     ids = [int(x) for x in v.split(",") if x.strip().isdigit()]

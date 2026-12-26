@@ -1,16 +1,19 @@
 # MIS Tool — Python dependencies
-# Core app (dashboard, Tally sync, Q&A, access codes): Python 3.10+ standard library only.
+# Install once: py -m pip install -r requirements.txt   (Python 3.10+)
 # Tested on the owner's PC with Python 3.14.6.
 #
-# Web server (WORKPLAN P1-3). Without these, mis.py falls back to the built-in standard-library server.
+# Web server. Without these the app does not start (mis.py prints the install command).
 fastapi==0.163.2
 uvicorn==0.54.0
 pydantic==2.14.3
+# AiFyn licence check (WORKPLAN P2-5): Ed25519. Without it an activated licence shows "can't be checked".
+cryptography==50.0.1
 #
-# Optional extras (install only if needed):
-faster-whisper>=1.0.0    # Telegram voice notes and the dashboard microphone (offline)
-matplotlib>=3.8.0        # Chart images in Telegram replies
-# faster-whisper also installs numpy, av (PyAV) and huggingface_hub.
+# Optional extras: NOT installed by "pip install -r requirements.txt" (WORKPLAN P2-0). Install only if needed:
+#   pip install "faster-whisper>=1.0.0"   (or: pip install ".[voice]")   Telegram voice notes and the dashboard
+#                                          microphone (offline); also installs numpy, av (PyAV), huggingface_hub.
+#                                          "INSTALL TELEGRAM VOICE.bat" does this for you.
+#   pip install "matplotlib>=3.8.0"       (or: pip install ".[charts]")  Chart images in Telegram replies
 #
 # Test-only, not required to run the tool:
 # openpyxl          # used only by the old _misc import script, which is not in this package

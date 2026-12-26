@@ -2503,7 +2503,7 @@ function homeB(D){const{B,A,F,M,PR,PP,O,K,cash,rec,pay,mon,per}=D,vis=alVisible(
       const lab=up?`Profit · ${MS[+PS.from.slice(5,7)-1]}–${MS[+PS.to.slice(5,7)-1]}`:`Profit · ${esc(per)}`,sub=(PS.basis==="before_stock"?"before stock":up?`after stock to ${dshort(PS.to)}`:"after stock")+(cxPct(PS.value,PS.prev)!=null?" · "+vsTxt(PS.value,PS.prev):"");
       return kp(lab,PS.value,chipChg(PS.value,PS.prev,1,"",CP),'data-open="metric:profit"',sub,"profit",sp("profit","#2E8B57"))})()}
     ${kp("Cash & bank",cash,D.odUsed>0.5?`<span class="cx-chip a">CC/OD used ${inr(D.odUsed)}</span>`:`<span class="cx-chip g">No CC/OD drawn</span>`,'data-open="list:cash_bank"',cashSub,"cash",sp("closing_cash","#8A7A5C"))}
-    ${kp("Customers over 90 days",od,od>0.5?`<span class="cx-chip r">${PR.overdue_pct.toFixed(0)}% of dues</span>`:`<span class="cx-chip g">None</span>`,'data-rail="cust"',"of "+inr(PR.total)+" owed · today","cust")}
+    ${kp(`Customers over ${PR.overdue_days||90} days`,od,od>0.5?`<span class="cx-chip r">${PR.overdue_pct.toFixed(0)}% of dues</span>`:`<span class="cx-chip g">None</span>`,'data-rail="cust"',"of "+inr(PR.total)+" owed · today","cust")}
   </div>
   <div class="cb-grid">
     <section class="cb-c s5 r2"><div class="cb-ch"><h2>Today's briefing</h2><span class="cb-sub">latest entries · to ${dlong(B.asof)}</span></div>
@@ -2584,7 +2584,7 @@ function n4Info(P,side){const N=P.next4||{},rec=side==="rec",tot=N.total||0,old=
 function partyCard(P,side){const W=sideWord(side),d=P.days[P.days.length-1],d0=P.days[0];
   return`<div class="cb-ch"><h2>${W.Many}</h2><button class="cx-link" data-rail="${W.rail}">Open ${W.Many} →</button></div>
    <div class="pt-hc"><div><div class="l">${W.owe}</div><div class="v num">${inr(P.total)}</div><div class="cx-vs" style="margin:0">${P.count} ${W.many} · as on ${dshort(P.asof)}</div></div>
-     <div><div class="l"><span class="vx-pill">Over 90 days</span></div><div class="v2 num ${P.overdue>0.5?"neg":""}">${inr(P.overdue)}</div><span class="cx-chip ${P.overdue_pct>=50?"r":P.overdue_pct>=20?"a":"g"}">${P.overdue_pct.toFixed(0)}% of the total</span></div></div>
+     <div><div class="l"><span class="vx-pill">Over ${P.overdue_days||90} days</span></div><div class="v2 num ${P.overdue>0.5?"neg":""}">${inr(P.overdue)}</div><span class="cx-chip ${P.overdue_pct>=50?"r":P.overdue_pct>=20?"a":"g"}">${P.overdue_pct.toFixed(0)}% of the total</span></div></div>
    ${vxAge(P.buckets)}
    <div class="pt-hs two"><div><span title="${side==="rec"?"DSO":"DPO"}: balance ÷ last 12 months' ${side==="rec"?"sales":"purchases"} × 365">${side==="rec"?"Days to collect":"Days you take to pay"}</span><b>${daysTxt(d.days)}</b><em>${dChg(P)}</em></div>
      <div><span>${W.next}</span><b>${inr(P.next4.total)}</b><em>${esc(n4Info(P,side).short||"from the cash forecast")}</em></div></div>`}
@@ -2602,7 +2602,7 @@ async function renderParty(){const b=$("#ptbody");if(!b||!S.ov)return;const side
    <div class="cb-hd"><div><div class="cb-eye">${W.Many} · ${esc(companyLabel())} · as on ${dlong(P.asof)}</div><h1>${W.owe} <span class="num">${inr(P.total)}</span></h1><p class="pt-lead">${esc(lead)}</p></div>
      <div class="cb-hr">${P.asof!==P.today?`<span class="cx-stale">Data runs to ${dlong(P.asof)}</span>`:""}<button class="cb-btn" data-pall="1">${all?"Hide the list":`See all ${P.count} ${W.many}`}</button></div></div>
    <section class="cb-c pt-sum"><div class="pt-stats three">
-     <div><span>More than 90 days old</span><b class="num ${P.overdue>0.5?"neg":""}">${inr(P.overdue)}</b><em>${o.toFixed(0)}% of what ${side==="rec"?"they owe":"you owe"}</em></div>
+     <div><span>More than ${P.overdue_days||90} days old</span><b class="num ${P.overdue>0.5?"neg":""}">${inr(P.overdue)}</b><em>${o.toFixed(0)}% of what ${side==="rec"?"they owe":"you owe"}</em></div>
      <div><span title="${side==="rec"?"DSO":"DPO"}: balance ÷ last 12 months' ${side==="rec"?"sales":"purchases"} × 365">${side==="rec"?"Days to collect":"Days you take to pay"}</span><b class="num">${daysTxt(d.days)}</b><em>${esc(daysMean)}</em><div class="pt-dtr" title="${esc(P.days.map(x=>`${x.label}: ${daysTxt(x.days)}`).join(" · "))}">${daysSpark(P)}<span>${dChg(P)}</span></div></div>
      <div><span>${W.next}</span><b class="num">${inr(P.next4.total)}</b><em>${N4.zero?esc(N4.short):big?`biggest: ${esc(big.name)} (${inr(big.amount)})`:"from the cash forecast"}</em></div></div>
      <div class="pt-agehd"><h2 title="${esc(P.method)}">How old the dues are</h2><span class="cb-sub" title="${esc(P.method)}">ageing · oldest bills first</span></div>${ageStack(P.buckets)}

@@ -7,12 +7,13 @@ Limited, Alpha Plywood and Beta Infra. No Tally, no internet and no client data 
 ## Start it
 
 ```
+python -m pip install -r requirements.txt   # once
 python tools/demo.py              # Mac / Linux (Python 3.10+)
 DEMO.bat                          # Windows: double-click
 ```
 
-The browser opens at http://127.0.0.1:8790/v2. Stop with Ctrl+C. If you haven't installed FastAPI, the app uses
-its built-in server automatically, so the demo needs nothing beyond Python.
+The browser opens at http://127.0.0.1:8790/v2. Stop with Ctrl+C. The first line is needed only once per
+computer; Python 3.10+ must be installed.
 `python tools/demo.py --rebuild` starts again from fresh books.
 
 Screens captured from the demo are in `docs/demo/` (01-today.jpg … 12-original-dashboard.jpg). Use them as a backup if a
@@ -45,11 +46,9 @@ English: `Cash and bank balance` · `Who owes us` · `Whom do we owe` · `Sales 
 
 Hinglish: `aaj ki sale kitni hui` · `kitna paisa bank mein hai` · `is mahine ka profit` · `pichle mahine ki collection`
 
-**Avoid in a live demo.** The rule-based engine misreads these today; the planned AI fallback in Phase 4 is meant for
-them:
-- `Who owes us more than 1 lakh for over 60 days?` gives the total owed and ignores the filters.
-- `kisko paise dene hain` gives the cash balance instead of the list of suppliers we owe.
-- `today's sale and collection` gives collections only. Ask `Sales today` and `Collection today` separately.
+Also: `today's sale and collection` · `kisko paise dene hain` · `Who owes us more than 1 lakh for over 60 days?`
+
+**Avoid in a live demo:**
 - Stock questions (`stock of Plywood 18mm`) aren't supported: Tally books give billed items, not stock positions.
 
 ## Talking points

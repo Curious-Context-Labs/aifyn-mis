@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """One-time setup for Telegram voice notes (and the dashboard mic): installs faster-whisper and
 downloads the Whisper 'small' multilingual model (about 0.46 GB) into app\\models\\small.
-After this everything runs offline on this computer. Run via 'INSTALL TELEGRAM VOICE.bat'."""
+After this everything runs offline on this computer. Run via 'INSTALL TELEGRAM VOICE.bat', or by the Windows
+installer, which gives the models folder as the second argument (<data folder>\\models)."""
 import os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = sys.argv[1] if len(sys.argv) > 1 else "small"
@@ -14,7 +15,7 @@ if r.returncode != 0:
     print("\npip could not install faster-whisper. Check the internet connection and try again.")
     sys.exit(1)
 print(f"\nStep 2/3 - downloading the Whisper '{MODEL}' model (small = about 460 MB, one time only)...")
-dest = os.path.join(HERE, "models", MODEL)
+dest = os.path.join(sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "models"), MODEL)
 try:
     from huggingface_hub import snapshot_download
     snapshot_download(f"Systran/faster-whisper-{MODEL}", local_dir=dest)

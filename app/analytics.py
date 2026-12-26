@@ -154,10 +154,32 @@ class Analytics:
         self.wh = wh
         self._cache = {}
         self._lock = threading.Lock()
+        self.calc = None            # calc_settings.CalcSettings (WORKPLAN P2-1); None = today's rules
 
     # ------------------------------------------------------------ caching
     def version(self):
-        return self.wh.kv_get("data_version", "0")
+        v = self.wh.kv_get("data_version", "0")
+        cv = self.calc.version() if self.calc else ""
+        return v + ":" + cv if cv else v      # a changed calculation setting is a new cache key
+
+    def setting(self, key, cids):
+        """A calculation setting for these companies (P2-1); today's rule when no settings are attached."""
+        if self.calc is None:
+            import calc_settings
+            return calc_settings.DEFAULTS[key]
+        return self.calc.for_cids(key, cids)
+
+    def gst_on_sales(self, cids, d1, d2):
+        """GST credited in vouchers that have a sales line, for the companies set to show sales including GST."""
+        inc = [c for c in cids if self.calc is not None and self.calc.get("gst_in_sales", c) == "including"]
+        if not inc:
+            return 0.0
+        r = self.wh.q1(f"""SELECT -SUM(e.amt) FROM entries e JOIN ledgers l ON l.id=e.ledger_id
+                 WHERE e.company_id IN {_in(inc)} AND e.date BETWEEN ? AND ? AND l.category='tax'
+                 AND EXISTS (SELECT 1 FROM entries e2 JOIN ledgers l2 ON l2.id=e2.ledger_id
+                             WHERE e2.company_id=e.company_id AND e2.master_id=e.master_id AND l2.category='sales')""",
+                       (d2i(d1), d2i(d2)))
+        return (r[0] if r else 0) or 0.0
 
     def cached(self, key, fn):
         k = (self.version(),) + key
@@ -375,6 +397,8 @@ class Analytics:
             iexp = cat["iexp"]; iinc = -cat["iinc"]
             gp = sales + dinc - purch - dexp
             net = gp + iinc - iexp
+            # P2-1 gst_in_sales: sales may be shown including GST; profit stays worked out without it
+            sales += self.gst_on_sales(cids, d1, d2)
             return {k: round(v, 2) for k, v in dict(sales=sales, purchases=purch, direct_expenses=dexp, direct_income=dinc,
                                                      gross_profit_before_stock=gp, indirect_expenses=iexp, other_income=iinc,
                                                      net_profit_before_stock=net).items()}

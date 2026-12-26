@@ -34,8 +34,23 @@ ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
 <h1>Owner settings</h1>
 <p class="sub">Settings kept only on this computer (<code>app\data\owner_settings.json</code>). Nothing here is sent anywhere, except the activity rows you choose to back up to your own Google Sheet.</p>
 
+<div class="card" id="c-consent"><h2>What leaves this PC</h2>
+<p class="muted small" style="margin-top:0">Each feature below sends something off this computer. Nothing is sent for a feature that is not ticked; untick one to stop it at once. <a href="/transparency">See every destination and the recent calls →</a></p>
+<div id="cboxes"></div>
+<div class="row"><button class="btn pri" id="cnsave">Save choices</button></div><div class="msg" id="cnmsg"></div></div>
+
 <div class="card" id="c-lic"><h2>Licence</h2><div class="st" id="lic"><span>State</span><b>…</b></div>
+<label class="f" for="lkey">AiFyn licence key</label>
+<div class="row"><input type="text" id="lkey" class="wide" placeholder="AIFYN-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false"><button class="btn pri" id="lact">Activate</button></div>
+<div class="msg" id="lmsg"></div>
+<p class="muted small" style="margin-top:0">Activating sends only the key and a fingerprint of this PC (a hash; no names, no figures) to AiFyn. The licence is then checked on this PC; it keeps working for 30 days without internet, then shows a reminder. Your data is never deleted.</p>
 <p class="muted small">Switched by the owner from Telegram: <code>/licence off</code>, <code>/licence on</code> or <code>/licence until 2027-03-31</code>. When paused, the bot replies “service paused, contact administrator” and the dashboard shows a notice. No data is deleted.</p></div>
+
+<div class="card" id="c-upd"><h2>Updates</h2><div class="st" id="upd"><span>Version</span><b>…</b></div>
+<div class="row" id="updctl" style="display:none"><label for="uch">Channel</label><select id="uch"><option value="stable">Stable</option><option value="pilot">Pilot (early)</option></select>
+<button class="btn" id="ucheck">Check now</button><button class="btn" id="uroll">Roll back</button>
+<select id="upin"></select><button class="btn" id="upinb">Pin</button></div><div class="msg" id="umsg"></div>
+<p class="muted small" style="margin-top:0">Updates are signed by AiFyn and checked on this PC before they are used. They install at night when the tool is idle; if the new version does not start properly, the previous one comes back by itself. Needs “Automatic updates” ticked above.</p></div>
 
 <div class="card" id="c-owner"><h2>Remote admin (owner's Telegram)</h2>
 <p class="muted small" style="margin-top:0">Only this Telegram user id may run owner commands on the bot (add people, give or take companies, stop access, status, licence, remove company). To find your id, message <b>@userinfobot</b> on Telegram.</p>
@@ -58,12 +73,18 @@ ul{margin:6px 0 0;padding-left:20px;line-height:1.7;color:var(--ink2)}
 <label class="row small" style="gap:8px"><input type="checkbox" id="names"> Hide people's names in the log (show only their note, e.g. “CFO”). Off by default: the log shows each person as on the People tab, e.g. “Asha Rao · CFO”. The owner always shows as “Owner”.</label>
 <div class="msg" id="rmsg"></div></div>
 
+<div class="card" id="c-calc"><h2>How figures are worked out</h2>
+<p class="muted small" style="margin-top:0">These choices apply to every company unless you set a company on its own. Choices marked “as before” are how the tool has always worked.</p>
+<div class="row"><label for="cscope">Settings for</label><select id="cscope"></select></div>
+<div id="cfields"></div>
+<div class="row"><button class="btn pri" id="csave">Save</button></div><div class="msg" id="cmsg"></div></div>
 <div class="card" id="c-sheet"><h2>Google Sheet backup</h2>
 <div class="st" id="sst"><span>Backup</span><b>…</b></div>
 <p class="muted small">Every activity row (date, time, person, company, channel, question, what was heard, answer, ok, time taken, feedback) is copied to your own Google Sheet through a small script you deploy yourself. Step-by-step guide and the script: <a href="/sheet-guide" target="_blank">open the guide</a>.</p>
 <label class="f" for="surl">Web app address (ends with /exec)</label><div class="row"><input type="password" id="surl" class="wide" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></div>
 <label class="f" for="ssec">Shared secret (the same text you put in the script)</label><div class="row"><input type="password" id="ssec" class="wide" placeholder="leave empty to keep the saved one" autocomplete="off" spellcheck="false"></div>
 <label class="row small" style="gap:8px"><input type="checkbox" id="sen"> Back up continuously</label>
+<label class="row small" style="gap:8px"><input type="checkbox" id="scons"> I agree: the activity log (who asked what, the answer, time) is copied to my own Google Sheet.</label>
 <div class="row"><button class="btn pri" id="ssave">Save</button><button class="btn" id="stest">Send test row</button><button class="btn" id="snow">Send pending rows now</button><button class="btn" id="sclear">Forget address and secret</button></div>
 <div class="msg" id="smsg"></div>
 <div class="row" style="margin-top:14px;border-top:1px solid var(--line,#E6E2DA);padding-top:12px"><button class="btn" id="srebuild">Rebuild Sheet from MIS log</button>
@@ -78,7 +99,9 @@ function say(id,t,ok){$(id).innerHTML=`<span class="${ok?"ok":"bad"}">${esc(t)}<
 let S=null;
 async function load(){S=await get("/api/owner/settings");draw()}
 function draw(){const L=S.licence;
-  $("#lic").innerHTML=`<span>State</span><b><span class="pill ${L.active?"g":"r"}">${esc(L.active?"Active":"Paused")}</span> ${/until|ended/.test(L.text)?esc(L.text):""}</b>`+(L.changed_at?`<span>Last changed</span><b>${esc(L.changed_at.replace("T"," "))}</b>`:"");
+  $("#lic").innerHTML=`<span>State</span><b><span class="pill ${L.active?"g":"r"}">${esc(L.active?"Active":"Paused")}</span> ${/until|ended/.test(L.text)?esc(L.text):""}</b>`+(L.changed_at?`<span>Last changed</span><b>${esc(L.changed_at.replace("T"," "))}</b>`:"")+
+    (L.issued?`<span>AiFyn licence</span><b>${esc(L.issued.text)}${L.issued.client?" · "+esc(L.issued.client):""}</b>`:`<span>AiFyn licence</span><b class="muted">not activated</b>`)+
+    (L.warning?`<span>Note</span><b class="bad">${esc(L.warning)}</b>`:"");
   if(document.activeElement!==$("#oid"))$("#oid").value=(S.owner_ids||[]).join(", ");
   $("#ocur").style.display=(S.owner_ids||[]).length?"":"none";
   $("#bdef").value=(S.brief||{}).default||"morning";$("#bm").value=(S.brief||{}).morning||"09:00";$("#be").value=(S.brief||{}).evening||"19:00";
@@ -89,13 +112,58 @@ function draw(){const L=S.licence;
     `<span>Web app</span><b>${b.url_set?"saved":"–"}</b><span>Secret</span><b>${b.secret_set?"saved (hidden)":"–"}</b>`+
     `<span>Rows waiting</span><b>${b.pending??"–"}</b>`+(b.last_ok?`<span>Last sent</span><b>${esc(b.last_ok.replace("T"," "))}</b>`:"")+
     (b.last_error?`<span>Last problem</span><b class="muted">${esc(b.last_error)} ${esc((b.last_error_at||"").replace("T"," "))}</b>`:"");
-  $("#sen").checked=!!b.enabled}
+  $("#sen").checked=!!b.enabled;drawCalc();drawConsent();drawUpd()}
+function drawUpd(){const U=S.updates;if(!U)return;
+  if(!U.enabled){$("#upd").innerHTML=`<span>Version</span><b>${esc(U.version)}</b><span>Updates</span><b class="muted">${esc(U.why)}</b>`;return}
+  $("#updctl").style.display="";
+  $("#upd").innerHTML=`<span>Running</span><b>${esc(U.current)}</b>`+(U.previous?`<span>Previous</span><b>${esc(U.previous)}</b>`:"")+
+    (U.pending?`<span>Waiting to install</span><b>${esc(U.pending)}</b>`:"")+(U.pinned?`<span>Pinned to</span><b>${esc(U.pinned)}</b>`:"")+
+    (U.last_failure?`<span>Last problem</span><b class="bad">${esc(U.last_failure.version)}: ${esc(U.last_failure.why)} (${esc(U.last_failure.at)})</b>`:"")+
+    `<span>Automatic updates</span><b>${U.allowed?"allowed":"not ticked"}</b>`+(U.last_check&&U.last_check.checked?`<span>Last check</span><b>${esc(U.last_check.checked.replace("T"," "))} – ${esc(U.last_check.result)}</b>`:"");
+  if(document.activeElement!==$("#uch"))$("#uch").value=U.channel||"stable";
+  if(document.activeElement!==$("#upin"))$("#upin").innerHTML=`<option value="">Follow the channel</option>`+(U.installed||[]).map(v=>`<option ${v===U.pinned?"selected":""}>${esc(v)}</option>`).join("")}
+const upd=async(d,ok)=>{const r=await post("update",d);say("#umsg",r.ok?ok:(r.error||r.message),r.ok);if(r.settings){S=r.settings;draw()}};
+$("#uch").onchange=()=>upd({action:"channel",channel:$("#uch").value},"Saved.");
+$("#ucheck").onclick=()=>upd({action:"check"},"Checked.");
+$("#uroll").onclick=()=>{if(confirm("Go back to the previous version at the next restart?"))upd({action:"rollback"},"The previous version comes back at the next restart.")};
+$("#upinb").onclick=()=>upd({action:"pin",version:$("#upin").value},"Saved.");
+let consDirty=false;
+function drawConsent(){const C=S.consent;if(!C||consDirty)return;
+  const sc=C.features.find(f=>f.key==="sheet");$("#scons").checked=!!(sc&&sc.granted);
+  $("#cboxes").innerHTML=C.features.map(f=>`<label class="row small" style="gap:10px;align-items:flex-start;flex-wrap:nowrap"><input type="checkbox" data-k="${f.key}" ${f.granted?"checked":""} style="margin-top:3px"><span><b>${esc(f.label)}</b><br><span class="muted">${esc(f.text)}</span></span></label>`).join("")+
+    (C.confirmed?"":`<div class="small" style="color:var(--amb);margin-top:6px">Please look at these once and press “Save choices”. Features that were already on before this update are ticked.</div>`)}
+$("#cboxes").onchange=()=>{consDirty=true};
+$("#cnsave").onclick=async()=>{const choices={};document.querySelectorAll("#cboxes [data-k]").forEach(e=>{choices[e.dataset.k]=e.checked});
+  const r=await post("consent",{choices});say("#cnmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){consDirty=false;S=r.settings;draw()}};
+const CNAME={excluding:"Excluding GST",including:"Including GST",fifo:"FIFO (oldest bills first)",bill_wise:"Bill-wise (as matched in the books)",netted:"Netted off sales / purchases",separate:"Shown on their own line"};
+const MON=["","January","February","March","April","May","June","July","August","September","October","November","December"];
+let calcDirty=false;
+function drawCalc(){const C=S.calc;if(!C||calcDirty||$("#c-calc").contains(document.activeElement))return;
+  const sc=$("#cscope"),cur=sc.value||"";
+  sc.innerHTML=`<option value="">All companies (default)</option>`+(S.calc_companies||[]).map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  sc.value=cur;const cid=sc.value,own=cid?(C.companies[cid]||{}):null,notes=cid?(C.notes[cid]||{}):{};
+  const lab=(k,v)=>k==="financial_year_start_month"?MON[v]:k==="overdue_after_days"?v+" days":(CNAME[v]||v);
+  $("#cfields").innerHTML=Object.keys(C.labels).map(k=>{const wired=C.wired.includes(k),val=own?(own[k]??""):C.defaults[k];
+    const opts=(own?`<option value="">Same as default (${esc(lab(k,C.defaults[k]))})</option>`:"")+
+      (k==="expiry_window_days"?"":(C.choices[k]||[]).map(v=>`<option value="${v}">${esc(lab(k,v))}${v===C.today[k]?" – as before":""}</option>`).join(""));
+    const ctl=k==="expiry_window_days"?`<input type="number" min="1" max="3650" data-k="${k}" value="${esc(val)}" placeholder="${esc(C.defaults[k])}" style="min-width:90px;width:100px">`:
+      `<select data-k="${k}">${opts}</select>`;
+    const note=notes[k]?` <span class="muted small">${esc(notes[k])}</span>`:wired?"":` <span class="pill a">coming soon</span>`;
+    return `<div class="row"><label style="min-width:300px">${esc(C.labels[k])}</label>${ctl}${note}</div>`}).join("");
+  document.querySelectorAll("#cfields select").forEach(e=>{e.value=String(own?(own[e.dataset.k]??""):C.defaults[e.dataset.k])})}
+$("#cscope").onchange=()=>{calcDirty=false;$("#cscope").blur();drawCalc()};
+$("#cfields").onchange=()=>{calcDirty=true};
+$("#csave").onclick=async()=>{const values={};document.querySelectorAll("#cfields [data-k]").forEach(e=>{values[e.dataset.k]=e.value});
+  const r=await post("calc",{company_id:$("#cscope").value||null,values});say("#cmsg",r.ok?"Saved. Figures are worked out again with these settings.":r.error,r.ok);
+  if(r.settings){calcDirty=false;$("#csave").blur();S=r.settings;draw()}};
+$("#lact").onclick=async()=>{const k=$("#lkey").value.trim();if(!k){say("#lmsg","Type the licence key first.",false);return}
+  $("#lact").disabled=true;try{const r=await post("licence-activate",{key:k});say("#lmsg",r.ok?"Activated.":(r.error||r.message),r.ok);if(r.ok){$("#lkey").value="";S=r.settings;draw()}}finally{$("#lact").disabled=false}};
 $("#osave").onclick=async()=>{const r=await post("owner",{ids:$("#oid").value,current:$("#ocur").value});say("#omsg",r.message||r.error,r.ok);$("#ocur").value="";if(r.settings){S=r.settings;draw()}};
 $("#bsave").onclick=async()=>{const r=await post("brief",{default:$("#bdef").value,morning:$("#bm").value.trim(),evening:$("#be").value.trim()});say("#bmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
 $("#rsave").onclick=async()=>{const r=await post("retention",{days:+$("#ret").value});say("#rmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
 $("#onsave").onclick=async()=>{const r=await post("owner-names",{names:$("#onames").value});say("#rmsg",r.ok?"Saved.":r.error,r.ok);if(r.settings){S=r.settings;draw()}};
 $("#names").onchange=async()=>{const r=await post("names",{on:$("#names").checked});say("#rmsg",r.ok?"Saved.":r.error,r.ok)};
-$("#ssave").onclick=async()=>{const r=await post("sheet",{url:$("#surl").value.trim(),secret:$("#ssec").value.trim(),enabled:$("#sen").checked});
+$("#ssave").onclick=async()=>{const r=await post("sheet",{url:$("#surl").value.trim(),secret:$("#ssec").value.trim(),enabled:$("#sen").checked,consent:$("#scons").checked});
   say("#smsg",r.message||r.error,r.ok);if(r.ok){$("#surl").value="";$("#ssec").value=""}if(r.settings){S=r.settings;draw()}};
 $("#stest").onclick=async()=>{$("#stest").disabled=true;try{const r=await post("sheet-test");say("#smsg",r.ok?"Test row sent – check your Sheet.":"Test failed: "+(r.message||r.error),r.ok)}finally{$("#stest").disabled=false;load()}};
 $("#srebuild").onclick=async()=>{

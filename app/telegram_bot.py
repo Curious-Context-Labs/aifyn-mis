@@ -33,7 +33,9 @@ import urllib.request
 import uuid
 
 import access as AC
+import consent
 import ops as OPS
+import outbound
 from mis_engine import inr, inr_full, inr_unit, amount_unit   # one money format: crore / lakh, never Cr / L / K
 
 DEFAULT_API = "https://api.telegram.org"
@@ -142,13 +144,16 @@ class Api:
         tok = token or self.token_fn()
         if not tok:
             raise TgError(0, "no token")
+        # P2-2: nothing is sent without the owner's consent (getMe only checks a token and sends no business data)
+        if method != "getMe" and not consent.allowed("telegram"):
+            raise TgError(0, "the owner has not ticked Telegram in Owner settings")
         if files:
             body, ctype = _multipart(params or {}, files)
         else:
             body, ctype = json.dumps(params or {}).encode("utf-8"), "application/json"
         req = urllib.request.Request(self._url(method, tok), data=body, headers={"Content-Type": ctype})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as r:
+            with outbound.urlopen("telegram", req, timeout=timeout, check_consent=method != "getMe") as r:
                 d = json.loads(r.read().decode("utf-8"))
         except urllib.error.HTTPError as ex:
             try:
@@ -162,8 +167,10 @@ class Api:
 
     def download(self, file_path, timeout=60):
         tok = self.token_fn()
+        if not consent.allowed("telegram"):
+            raise TgError(0, "the owner has not ticked Telegram in Owner settings")
         url = f"{self.base_fn().rstrip('/')}/file/bot{tok}/{urllib.parse.quote(file_path)}"
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with outbound.urlopen("telegram", url, timeout=timeout) as r:
             return r.read(MAX_VOICE_BYTES + 1)
 
 
@@ -789,6 +796,7 @@ class TelegramBot:
         self.chart = chart if chart is not None else chart_png_mpl
         self.api_base = api_base or (lambda: (os.environ.get("MIS_TELEGRAM_API") or DEFAULT_API))
         self.api = Api(self.tokens.get, self.api_base)
+        self.consent_feature = "telegram"          # P3-2: "relay" when the AiFyn bot (relay) mode is on
         self._log = log or (lambda *a: None)
         self.short = short or AC.Bot.short
         self._scoper = AC.Bot(access, None, None)
@@ -911,6 +919,11 @@ class TelegramBot:
                 tok = self.tokens.get()
                 if not tok:
                     self.st["state"] = "no token"
+                    self._sleep(5)
+                    continue
+                if not consent.allowed(self.consent_feature):   # P2-2: waits (sends nothing) until the box is ticked
+                    self.st["state"] = "waiting for the owner's consent (Owner settings)"
+                    self._tok_seen = None
                     self._sleep(5)
                     continue
                 if tok != self._tok_seen:

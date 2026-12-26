@@ -9,7 +9,6 @@ replies with the JSON stored under _tests/snapshots/. Volatile fields (timings, 
 whether Tally / voice happen to be available on this PC) are removed before storing or comparing.
 
 Run from app/:     python3 -m pytest _tests/test_snapshots.py -q
-Old server:        MIS_SNAPSHOT_SERVER=legacy python3 -m pytest _tests/test_snapshots.py -q   (FastAPI by default)
 Write snapshots:   MIS_SNAPSHOT_UPDATE=1 python3 -m pytest _tests/test_snapshots.py -q
                    (only when a WORKPLAN task changes behaviour on purpose; say why in PROGRESS.md)"""
 import datetime as dt, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, urllib.parse, urllib.request
@@ -98,11 +97,8 @@ def app():
     sys.path.insert(0, copy)
     import mis                                     # the copy's mis.py: reads the copy's config.json and books
     assert os.path.dirname(os.path.abspath(mis.__file__)) == copy
-    if os.environ.get("MIS_SNAPSHOT_SERVER") == "legacy":     # the old standard-library server (until P1-3 removes it)
-        httpd = mis.MisServer(("127.0.0.1", 0), mis.Handler)
-    else:                                                  # FastAPI + uvicorn (WORKPLAN P1-3)
-        import web_app
-        httpd = web_app.FastServer(0)
+    import web_app
+    httpd = web_app.FastServer(0)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
 

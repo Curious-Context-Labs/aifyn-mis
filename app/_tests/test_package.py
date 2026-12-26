@@ -19,7 +19,7 @@ class TestPackage(unittest.TestCase):
         with open(os.path.join(ROOT, "pyproject.toml"), "rb") as f:
             meta = tomllib.load(f)
         self.assertEqual(meta["project"]["name"], "aifyn-mis")
-        self.assertEqual(meta["project"]["dependencies"], [])          # core app: standard library only
+        self.assertEqual([d.split("==")[0] for d in meta["project"]["dependencies"]], ["fastapi", "uvicorn", "pydantic", "cryptography"])
         self.assertEqual(meta["tool"]["setuptools"]["packages"][0], "app")      # + its sub-packages (P1-6)
 
     def test_import_as_package(self):

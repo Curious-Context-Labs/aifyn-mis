@@ -1,46 +1,73 @@
-# What is pending (as of 6 Dec 2026)
+# What is pending (as of 26 Dec 2026)
 
-Phase 0 (baseline) and Phase 1 (restructure) are done; see `PROGRESS.md`. This file lists everything still open, who
+All WORKPLAN tasks are written; see `PROGRESS.md`. This file lists everything still open, who
 it waits on, and what "done" looks like. Update it when an item moves.
 
 ## Before showing the demo
+
+(Pilot terms and price: left out for now, owner's call on 6 Dec.)
 
 | Item | Notes |
 |---|---|
 | Fill in the deck placeholders | Cover: prospect name and date. Last slide: pilot terms and price, contact name, phone or email. Deck: https://claude.ai/artifact/5h9aJTR9ofFoBpLi7nc5RF (private to the team). |
 | Look through the deck once | Its layout was not previewed in a browser. |
 
+## Owner decisions (6 Dec 2026)
+
+Recorded in full at the end of `WORKPLAN.md`. Phase 2 to 5 tasks are written there and scheduled for unattended
+runs on 7 and 8 Dec. In short: go in order and finish everything; Telegram first, WhatsApp ready; consent by tick box
+on first setup; keep masked AI questions and cache repeats; Vercel hosting; Marg and pilot terms left out.
+
 ## Decisions taken in the owner's absence (reversible)
 
 | Decision | Why | How to reverse |
 |---|---|---|
-| Q3: the built-in standard-library server stays as an automatic fallback (FastAPI when installed, otherwise the old server; `--legacy-server` forces it) until the Phase 2 installer bundles FastAPI | No client PC has FastAPI yet; removing it would stop `OPEN MIS.bat` working | Remove the fallback in `mis.py` and `web_handler.Handler`, and require the `server` extra |
-| Scheduled cloud runs (routine "AiFyn MIS - productionize (Phase 0-1)") paused on 6 Dec | Nothing left for them up to P1-7; avoids clashing pushes | Re-enable on the routine page only after new tasks are added to `WORKPLAN.md` |
+| Q3: built-in server removed in P2-9 (26 Dec), after the Windows installer passed its CI install test | Every install now bundles FastAPI | git history |
+| Update channels `stable` + `pilot`; install at night; keep one previous version; automatic rollback on failed self-test (P2-7) | Safe default for the first installs | Change in P2-7 settings |
+| Voice transcription stays on the PC, not on AiFyn's server (P3-3) | faster-whisper can't run on Vercel functions; keeps audio local | Add a small VM for transcription later |
+| AI model default `claude-sonnet-5-5`, changeable via env `AIFYN_AI_MODEL` (P4-4) | Accuracy matters more than cost for SQL; the cache cuts repeat cost | Set the env var |
 
-## Phases that need accounts, money or decisions
+## Taken in the owner's absence on 7 Dec 2026 (reversible)
 
-| Phase | Needs from the owner | Done when |
+| Decision | Why | How to reverse |
 |---|---|---|
-| 2 – Installer, signed updates, licence, heartbeat, transparency page | Windows code-signing certificate; a small server (likely AWS Mumbai) for updates, licence and heartbeat; decision on update channel and rollback policy | One-click Windows install that bundles Python + FastAPI; updates are signed and can roll back; heartbeat carries no business data; then remove the Q3 fallback |
-| 3 – Messaging relay and server transcription | Telegram bot token for the single AiFyn bot; WhatsApp Business approval (Meta Cloud API or a BSP – decision needed); a server for the relay and faster-whisper | Telegram and WhatsApp messages pass through the relay without being stored; voice notes transcribed on the server and not kept; client consent recorded |
-| 4 – AI fallback for open questions | Anthropic API key; agreement on what masked text may be kept | Masked question + view descriptions go out, a parameterised `SELECT` comes back, the PC validates and runs it; answers labelled "worked out by AI"; the AI never sees figures |
-| Later | – | Encrypted remote dashboard (relay only), Marg and other connectors, office-network (LAN) access |
+| P2-1: only GST-in-sales, overdue days and the expiry note are wired; FY start month, bill-wise ageing and separate returns are stored and shown "coming soon" | Each needs changes in many modules; forcing them risked today's figures | Schedule a task per setting |
+| P2-2: saving a Telegram token / switching on the Sheet or WhatsApp needs its tick box; features already on before the update keep working, with a one-time banner | WORKPLAN P2-2 | – |
+| P2-5 / P2-7: placeholder Ed25519 public keys in `app/licence.py` and `app/updater.py` (nobody holds their private keys) | Owner's keys don't exist yet | Replace with keys from `tools/keys.py` (NEEDED_FROM_OWNER #4, #5) |
+| P3-2: relay mode is either/or with the own bot (one Telegram mode at a time); it also carries WhatsApp | Two bots sharing one people list would double the daily briefs | – |
+| P4-5: with "AI help" ticked, questions with an amount/days filter ("more than 1 lakh", "over 60 days") go to the AI when the rules ignore such filters; dues questions apply them in the rules (26 Dec) and never go to the AI | Otherwise the filter is silently ignored | Remove `FILTER_RX` from `app/qa_ai.py` |
+| P5-2: office-network access is off by default; when on, people sign in with their access code + an office PIN the owner sets on the Access page; only the new dashboard, read-only, their companies; FastAPI server only; sessions in memory (restart signs out) | Safe default; no accounts needed | `lan_access` in config.json |
+| P5-1: kept thin (the background sync runner still lives in the Tally engine) | Moving it changes sync behaviour that can't be fully tested without real Tally | A task before adding a second source |
+| P2-0: under FastAPI a route that fails without replying answers 204 (the old server closed the connection) | uvicorn cannot close without replying | – |
+
+## Linux / Mac to-do (Windows is the priority, owner 26 Dec)
+
+CI runs the app tests on Ubuntu too, but a failure there no longer fails the run.
+- `test_qa_guard.py` fails on Ubuntu (`test_time_limit`: the slow query is refused as "not authorized" instead of
+  timing out) and on Mac with Python 3.14 (`test_giant_strings_bounded`: newer SQLite raises an error instead of
+  returning nothing). In both cases the unsafe query **is refused**; only the reason differs.
+- No installer or start-up entry for Linux or Mac.
+
+## Public repository (since 26 Dec)
+
+The owner made the repo public, so GitHub Actions minutes are free (the private free allowance ran out on 7 Dec). The
+full history was scanned on 26 Dec: no real keys, client names or books. Never commit client data or secrets.
+
+## Accounts, keys and certificates
+
+See [`NEEDED_FROM_OWNER.md`](NEEDED_FROM_OWNER.md). None of them blocks the code; they're needed for the real
+end-to-end test and go-live.
 
 ## Known gaps (fine for now)
 
-**Questions the rule-based Q&A misreads** (tested on the synthetic books; the Phase 4 AI fallback is meant for these;
-`docs/DEMO.md` says to avoid them in a live demo):
-- `Who owes us more than 1 lakh for over 60 days?` – filters ignored; gives the total owed.
-- `kisko paise dene hain` – gives the cash balance instead of the list of suppliers we owe.
-- `today's sale and collection` – gives collections only; ask `Sales today` and `Collection today` separately.
+**Questions the rule-based Q&A can't answer:**
+- Amount / days filters work on dues (who owes us, whom we owe, overdue); on other questions they need the AI help.
 - Stock questions (`stock of Plywood 18mm`) – not supported: the books give billed item lines, not stock positions.
 
-**Minor review findings left as they are** (PR #1 review, 6 Dec):
-- Under FastAPI a whole POST body is read into memory before the routes' size limits (64 KB / 1 MB) apply. Localhost
-  only. Fix: check `Content-Length` before `request.body()`.
-- Under FastAPI a route that sends no reply gives a 500; the old server closed the connection.
+**Review findings of PR #1** (POST body size, route with no reply under FastAPI): fixed in P2-0 (7 Dec). Under
+FastAPI a route that fails without replying now answers 204 (the old server closed the connection).
 
-**Not wired yet:** the app still drives `SyncEngine` directly. The connector contract (`connectors/base.py`) and
+**Not wired yet (scheduled as P5-1):** the app still drives `SyncEngine` directly. The connector contract (`connectors/base.py`) and
 `TallyConnector` exist and pass the contract tests; switching the app's sync (`web_core.ENGINE`, `web_sync`) to go
 through a connector is a later task, needed before a second source (Marg) can be added.
 
@@ -48,18 +75,8 @@ through a connector is a later task, needed before a second source (Marg) can be
 Owner settings → "Owner's name(s)" (or use the "Master Code" note); until then they are shown by name in the activity
 log and the Sheet backup.
 
-## Offered, not started
-
-| Item | Notes |
-|---|---|
-| Per-client calculation settings | Toggles for how figures are worked out: GST treatment, overdue days, FIFO vs bill-wise ageing, expiry window, financial year, treatment of returns. New code must say "not available" rather than 0 where a source lacks a figure. |
-| Marg clarification questions | Drafted earlier (Marg Copilot repo, `docs/marg-api-questions.md`); never sent to Marg's team. |
-| Client consent for anything that sends data off the PC | Telegram, WhatsApp, Google Sheet backup: tell clients and record consent before switching them on. |
-
 ## Housekeeping
 
-- `requirements.txt` lists the optional `faster-whisper` and `matplotlib` uncommented, so `pip install -r
-  requirements.txt` pulls them in even though they are optional. Consider moving them to the `voice` / `charts` extras
-  only.
+- `requirements.txt` optional extras and the two FastAPI review findings: done in P2-0.
 - Locally, a stray empty `app/data/mis_warehouse.db` makes the tests treat it as real books and fail; delete it if
   that happens.

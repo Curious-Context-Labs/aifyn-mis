@@ -20,21 +20,32 @@ import threading
 import time
 import urllib.request
 import webbrowser
-from http.server import ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+if sys.stdout is None or sys.stderr is None:   # pythonw.exe (the installed start-up task) has no console: log to a file
+    import logfile
+    try:
+        _log = logfile.LogFile(os.path.join(os.environ.get("AIFYN_DATA_DIR") or os.path.join(HERE, "data"), "logs"))
+    except OSError:
+        _log = open(os.devnull, "w", encoding="utf-8")
+    sys.stdout, sys.stderr = sys.stdout or _log, sys.stderr or _log
+import lan
 import telegram_bot as TGB
 from web_core import AN, APP_ID, CFG, ENGINE, WH, tally_reachable
 from web_dashboard import aging_api, attention, meta, overview
 from web_mgmt import mgmt_api, mgmt_forecast, mgmt_ratios
 from web_people import CHANNEL, TUNNEL, WA_SET
-from web_telegram import OWNER, TG
-from web_handler import Handler
-try:                                  # FastAPI + uvicorn (WORKPLAN P1-3); the old server stays behind --legacy-server
+from web_telegram import HEARTBEAT, OWNER, TG, UPDATER
+from web_owner import consent_startup
+try:
     from web_app import FastServer
-except ImportError:
-    FastServer = None
+except ModuleNotFoundError as ex:
+    if (ex.name or "").split(".")[0] not in ("fastapi", "uvicorn", "pydantic"):
+        raise
+    sys.exit(f"[mis] The MIS cannot start: the Python package '{ex.name}' is not installed.\n"
+             f"      Run this once, then start the MIS again:\n"
+             f'      "{sys.executable}" -m pip install -r "{os.path.join(os.path.dirname(HERE), "requirements.txt")}"')
 
 
 def warm_up_loop():
@@ -56,19 +67,6 @@ def warm_up_loop():
         except Exception as ex:
             print("[mis] warm-up skipped:", ex, flush=True)
         time.sleep(5)
-
-
-class MisServer(ThreadingHTTPServer):
-    # Windows quirk: Python's default SO_REUSEADDR lets a SECOND program bind the
-    # same port, and the browser then reaches whichever one Windows picks (this is
-    # how an old version kept showing up). Bind the port exclusively instead.
-    allow_reuse_address = os.name != "nt"   # Linux/Mac: normal; Windows: exclusive bind below
-    daemon_threads = True
-
-    def server_bind(self):
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
 
 
 def who_is_on(port):
@@ -144,7 +142,60 @@ def stop_old_versions():
     return killed
 
 
+def self_test():
+    """P2-7 start-up check of this version (run by the launcher before switching to it): importing web_core opened
+    and migrated the warehouse; now the server must answer /v2. Exit code 0 = good."""
+    try:
+        srv = FastServer(0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_address[1]
+        WH.q1("SELECT COUNT(*) FROM schema_version")
+        for _ in range(150):
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/v2", timeout=10) as r:
+                    return 0 if r.status == 200 and b"<html" in r.read(4000).lower() else 1
+            except OSError:
+                time.sleep(0.1)
+        return 1
+    except Exception as ex:
+        print("[mis] self-test failed:", type(ex).__name__, flush=True)
+        return 1
+
+
+def update_loop():
+    """P2-7: checks for a signed update every 6 hours (only with the owner's tick); when one is unpacked and it is a
+    quiet time (night, no sync running) the app exits with code 75 and the launcher switches versions."""
+    import launcher
+    last_check = 0
+    while True:
+        try:
+            if time.time() - last_check > 6 * 3600:
+                last_check = time.time()
+                v = UPDATER.check_and_stage()
+                if v:
+                    print(f"[mis] update {v} downloaded and checked; it is installed at the next quiet time", flush=True)
+            if UPDATER.state().get("pending") and UPDATER.quiet(ENGINE.status.get("running")):
+                print("[mis] restarting to switch version (launcher)", flush=True)
+                os._exit(launcher.EXIT_RESTART)
+        except Exception as ex:
+            print("[mis] update check skipped:", type(ex).__name__, flush=True)
+        time.sleep(600)
+
+
+def licence_refresh_loop():
+    """P2-5: renew the AiFyn licence file once a day while the cloud is reachable (does nothing if not activated)."""
+    time.sleep(60)
+    while True:
+        try:
+            OWNER.issued.refresh()
+        except Exception as ex:
+            print("[mis] licence renewal skipped:", type(ex).__name__, flush=True)
+        time.sleep(24 * 3600)
+
+
 def main():
+    if "--self-test" in sys.argv:              # P2-7: the launcher's start-up check of a new version
+        sys.exit(self_test())
     base = int(CFG.get("server_port", 8766))
     page = "companies" if "--companies" in sys.argv else ""
     if "--new" in sys.argv:          # "OPEN MIS NEW.bat": open the new design (/v2) instead
@@ -156,13 +207,10 @@ def main():
         if "--no-browser" not in sys.argv:
             webbrowser.open(url)
         return "already"
-    legacy = "--legacy-server" in sys.argv or FastServer is None
-    if FastServer is None and "--legacy-server" not in sys.argv:
-        print("[mis] FastAPI / uvicorn not installed - using the built-in server", flush=True)
     httpd, port = None, base
     for p in range(base, base + 12):
         try:
-            httpd = MisServer(("127.0.0.1", p), Handler) if legacy else FastServer(p)
+            httpd = FastServer(p, "0.0.0.0" if lan.enabled(CFG) else "127.0.0.1")     # P5-2: off by default
             port = p
             break
         except OSError:
@@ -173,6 +221,9 @@ def main():
         print(f"[mis] port {base} is used by another program - using {port} instead", flush=True)
     url = f"http://127.0.0.1:{port}/{page}"
     print("[mis] Management MIS v3 ready at", url, flush=True)
+    if lan.enabled(CFG):
+        print("[mis] office-network access is ON:"
+              f" other computers open http://<this computer's address>:{port}/login", flush=True)
     print("[mis] database:", WH.path, WH.stats(), flush=True)
     if CFG.get("auto_sync_minutes") and "--no-sync" not in sys.argv:
         if tally_reachable():
@@ -186,6 +237,10 @@ def main():
             ENGINE.run_async("full")
         else:
             print("[mis] full re-sync requested but Tally is not reachable on port", CFG["tally_default_port"], flush=True)
+    try:
+        consent_startup()                      # P2-2: features already on before consent existed keep working
+    except Exception as ex:
+        print("[mis] consent check:", ex, flush=True)
     try:
         wcfg = WA_SET.load()
         wp = CHANNEL.start(int(wcfg.get("webhook_port") or 8767))
@@ -208,6 +263,10 @@ def main():
     except Exception as ex:
         print("[mis] owner tools not started:", ex, flush=True)
     threading.Thread(target=warm_up_loop, daemon=True).start()
+    threading.Thread(target=licence_refresh_loop, daemon=True).start()
+    HEARTBEAT.start()                          # P2-6: sends nothing unless ticked and the licence is activated
+    if UPDATER.enabled():                      # P2-7: installer-managed installs only (AIFYN_INSTALL_ROOT)
+        threading.Thread(target=update_loop, daemon=True).start()
     if "--no-browser" not in sys.argv:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     try:

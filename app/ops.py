@@ -17,6 +17,8 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import consent
+import outbound
 
 DEFAULTS = {
     "owner_ids": [],
@@ -95,8 +97,16 @@ class Ops:
             return s
 
     # ------------------------------------------------------------ licence (local switch)
+    issued = None          # licence.IssuedLicence (WORKPLAN P2-5), set by the app; None = local switch only
+
     def licence(self, today=None):
         today = today or dt.date.today()
+        if self.issued is not None:
+            import licence as LIC
+            return LIC.combine(self._local_licence(today), self.issued.status(today))
+        return self._local_licence(today)
+
+    def _local_licence(self, today):
         L = self.load()["licence"]
         st, until = (L.get("state") or "on"), (L.get("until") or "")
         active = st == "on" or (st == "until" and bool(until) and today.isoformat() <= until)
@@ -328,6 +338,8 @@ class Ops:
         s = self.load()["sheet"]
         if not (s.get("url") and s.get("secret")):
             return False, "not set up"
+        if not consent.allowed("sheet"):          # P2-2: nothing is sent without the owner's consent
+            return False, "not ticked in Owner settings (what is sent off this PC)"
         v = version or self.script_version or SHEET_VERSION
         hdr = SHEET_COLS_V1 if v == 1 else SHEET_COLS_V2 if v == 2 else SHEET_COLS
         payload = {"secret": s["secret"], "header": hdr, "rows": rows, "version": min(v, SHEET_VERSION), "action": action}
@@ -336,7 +348,7 @@ class Ops:
         body = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(s["url"], data=body, headers={"Content-Type": "application/json"})
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:     # Apps Script answers via a redirect; urllib follows it
+            with outbound.urlopen("sheet", req, timeout=timeout) as resp:     # Apps Script answers via a redirect; urllib follows it
                 txt = resp.read().decode("utf-8", "replace")
         except urllib.error.HTTPError as e:
             return False, f"HTTP {e.code}"

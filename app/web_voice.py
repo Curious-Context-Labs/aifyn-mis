@@ -3,7 +3,7 @@
 Moved from mis.py unchanged (WORKPLAN P1-2)."""
 import os
 import threading
-from web_core import CFG, HERE
+from web_core import CFG, DATA, HERE
 
 
 # ---------------------------------------------------------------- local voice (optional, offline only)
@@ -17,7 +17,8 @@ def voice_status():
     import importlib.util
     if importlib.util.find_spec("faster_whisper") is None:
         return {"available": False, "reason": "Install faster-whisper (pip install faster-whisper) and a model to enable offline voice input"}
-    mdir = os.path.join(HERE, CFG.get("whisper_model_dir", "models"))
+    # an installed MIS keeps the model in the data folder, so updates don't lose it
+    mdir = os.path.join(DATA if os.environ.get("AIFYN_DATA_DIR") else HERE, CFG.get("whisper_model_dir", "models"))
     return {"available": True, "model": CFG.get("whisper_model", "small"), "model_dir": mdir, "err": _WHISPER["err"]}
 
 
