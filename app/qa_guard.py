@@ -164,7 +164,7 @@ def _authorizer(action, a1, a2, db, inner):
     if action == sqlite3.SQLITE_READ:
         if db == "main" and (a1 in VIEWS or inner in VIEWS):
             return sqlite3.SQLITE_OK          # a view, or a table read by one of the views' own definitions
-        if db == "main" and a2 == "" and a1 in BASE_TABLES:
+        if db in ("main", None) and a2 == "" and a1 in BASE_TABLES:   # older SQLite (3.45) passes db=None here
             return sqlite3.SQLITE_OK          # a view's table touched for a row count only (SQLite reports no view
                                               # here when it flattens one); check() refuses base tables by name
         return sqlite3.SQLITE_DENY

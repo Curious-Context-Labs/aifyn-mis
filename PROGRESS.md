@@ -4,6 +4,18 @@ Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
+## 2026-12-26 UTC – SQLite 3.45 fix in the query guard (PR-watch session)
+
+- CI re-run of 0dd6011 (attempt 2): cloud ✅, windows installer ✅, **ubuntu ❌**. Ubuntu failure: `test_qa_guard` (`test_company_limit` error, `test_time_limit` failure): the guard refused
+  `COUNT(...)` queries on the views. CI's Python 3.12 ships SQLite 3.45.1, whose authorizer reports the "row count
+  only" table read with `db=None` instead of `"main"`; the guard only accepted `"main"`. Reproduced here with
+  `/usr/bin/python3.12` (SQLite 3.45.1); this container's Python 3.13 has SQLite 3.53.1, which is why local runs
+  were green. Fix (`app/qa_guard.py`, one line): accept `db in ("main", None)` in that branch only (still only base
+  tables of the views, no column; `check()` still refuses base tables by name). `test_qa_guard` (incl. the
+  hostile-SQL suite), `test_qa_ai`, `test_qa_views` pass on SQLite 3.45.1 and 3.53.1.
+
+**Tests** (after rebasing onto b4aca14): full command 37/37 files exit 0; snapshots 87 passed; cloud 45 passed.
+
 ## 2026-12-26 UTC – P2-8 proven, P2-9 done, installer fixes (interactive session)
 
 - **P2-8:** the owner made the repo public, so CI runs again. The `windows installer` job passed on 0dd6011: built,
