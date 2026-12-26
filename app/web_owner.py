@@ -5,7 +5,7 @@ import json
 import os
 import re
 import consent
-from web_core import CALC, CFG, ENGINE, HERE, WH
+from web_core import CALC, CFG, ENGINE, USER_CONFIG, WH
 from web_people import ACCESS, WA_SET
 from web_telegram import OWNER, TG, UPDATER
 
@@ -126,7 +126,7 @@ def first_run_save(d):
         port = int(port)
         if not 1 <= port <= 65535:
             raise ValueError("Tally port must be a number from 1 to 65535")
-        p = os.path.join(HERE, "config.json")
+        p = USER_CONFIG
         try:
             with open(p, encoding="utf-8") as f:
                 cfg = json.load(f)

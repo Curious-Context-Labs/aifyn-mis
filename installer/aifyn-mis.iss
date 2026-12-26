@@ -29,7 +29,7 @@ Name: "custom"; Description: "Custom"; Flags: iscustom
 
 [Components]
 Name: "main"; Description: "MIS Tool by AiFyn"; Types: standard custom; Flags: fixed
-Name: "voice"; Description: "Voice notes and microphone (downloads about 300 MB)"; Types: custom
+Name: "voice"; Description: "Voice notes and microphone (downloads about 650 MB)"; Types: custom
 Name: "charts"; Description: "Chart pictures in Telegram replies (downloads about 40 MB)"; Types: custom
 
 [Dirs]
@@ -53,8 +53,8 @@ Filename: "{app}\python\python.exe"; Parameters: """{app}\launcher.py"" --instal
 ; copy data from a 29 Nov install if one is found (copies only; the old folder is never changed)
 Filename: "{app}\python\python.exe"; Parameters: """{app}\migrate_old.py"" ""{commonappdata}\AiFyn\MIS\data"""; \
   WorkingDir: "{app}"; Flags: runhidden waituntilterminated; StatusMsg: "Looking for an older MIS install..."
-Filename: "{app}\python\python.exe"; Parameters: "-m pip install --no-warn-script-location faster-whisper>=1.0.0"; \
-  Components: voice; Flags: runhidden waituntilterminated; StatusMsg: "Installing voice support..."
+Filename: "{app}\python\python.exe"; Parameters: """{app}\versions\{#AppVersion}\install_voice.py"" small ""{commonappdata}\AiFyn\MIS\data\models"""; \
+  Components: voice; Flags: runhidden waituntilterminated; StatusMsg: "Installing voice support (this can take several minutes)..."
 Filename: "{app}\python\python.exe"; Parameters: "-m pip install --no-warn-script-location matplotlib>=3.8.0"; \
   Components: charts; Flags: runhidden waituntilterminated; StatusMsg: "Installing chart support..."
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\register-task.ps1"" -AppDir ""{app}"""; \

@@ -20,13 +20,16 @@ import threading
 import time
 import urllib.request
 import webbrowser
-from http.server import ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-for _n in ("stdout", "stderr"):       # pythonw.exe (the installed start-up task) has no console, so these are None,
-    if getattr(sys, _n) is None:      # which breaks uvicorn's log set-up: write them to nowhere instead (P2-8)
-        setattr(sys, _n, open(os.devnull, "w", encoding="utf-8"))
+if sys.stdout is None or sys.stderr is None:   # pythonw.exe (the installed start-up task) has no console: log to a file
+    import logfile
+    try:
+        _log = logfile.LogFile(os.path.join(os.environ.get("AIFYN_DATA_DIR") or os.path.join(HERE, "data"), "logs"))
+    except OSError:
+        _log = open(os.devnull, "w", encoding="utf-8")
+    sys.stdout, sys.stderr = sys.stdout or _log, sys.stderr or _log
 import lan
 import telegram_bot as TGB
 from web_core import AN, APP_ID, CFG, ENGINE, WH, tally_reachable
@@ -35,11 +38,14 @@ from web_mgmt import mgmt_api, mgmt_forecast, mgmt_ratios
 from web_people import CHANNEL, TUNNEL, WA_SET
 from web_telegram import HEARTBEAT, OWNER, TG, UPDATER
 from web_owner import consent_startup
-from web_handler import Handler
-try:                                  # FastAPI + uvicorn (WORKPLAN P1-3); the old server stays behind --legacy-server
+try:
     from web_app import FastServer
-except ImportError:
-    FastServer = None
+except ModuleNotFoundError as ex:
+    if (ex.name or "").split(".")[0] not in ("fastapi", "uvicorn", "pydantic"):
+        raise
+    sys.exit(f"[mis] The MIS cannot start: the Python package '{ex.name}' is not installed.\n"
+             f"      Run this once, then start the MIS again:\n"
+             f'      "{sys.executable}" -m pip install -r "{os.path.join(os.path.dirname(HERE), "requirements.txt")}"')
 
 
 def warm_up_loop():
@@ -61,19 +67,6 @@ def warm_up_loop():
         except Exception as ex:
             print("[mis] warm-up skipped:", ex, flush=True)
         time.sleep(5)
-
-
-class MisServer(ThreadingHTTPServer):
-    # Windows quirk: Python's default SO_REUSEADDR lets a SECOND program bind the
-    # same port, and the browser then reaches whichever one Windows picks (this is
-    # how an old version kept showing up). Bind the port exclusively instead.
-    allow_reuse_address = os.name != "nt"   # Linux/Mac: normal; Windows: exclusive bind below
-    daemon_threads = True
-
-    def server_bind(self):
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        super().server_bind()
 
 
 def who_is_on(port):
@@ -153,7 +146,7 @@ def self_test():
     """P2-7 start-up check of this version (run by the launcher before switching to it): importing web_core opened
     and migrated the warehouse; now the server must answer /v2. Exit code 0 = good."""
     try:
-        srv = FastServer(0) if FastServer is not None else MisServer(("127.0.0.1", 0), Handler)
+        srv = FastServer(0)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         port = srv.server_address[1]
         WH.q1("SELECT COUNT(*) FROM schema_version")
@@ -214,14 +207,10 @@ def main():
         if "--no-browser" not in sys.argv:
             webbrowser.open(url)
         return "already"
-    legacy = "--legacy-server" in sys.argv or FastServer is None
-    if FastServer is None and "--legacy-server" not in sys.argv:
-        print("[mis] FastAPI / uvicorn not installed - using the built-in server", flush=True)
     httpd, port = None, base
     for p in range(base, base + 12):
         try:
-            httpd = MisServer(("127.0.0.1", p), Handler) if legacy else \
-                FastServer(p, "0.0.0.0" if lan.enabled(CFG) else "127.0.0.1")     # P5-2: off by default
+            httpd = FastServer(p, "0.0.0.0" if lan.enabled(CFG) else "127.0.0.1")     # P5-2: off by default
             port = p
             break
         except OSError:
@@ -233,8 +222,8 @@ def main():
     url = f"http://127.0.0.1:{port}/{page}"
     print("[mis] Management MIS v3 ready at", url, flush=True)
     if lan.enabled(CFG):
-        print("[mis] office-network access is ON:" + (" not available with the built-in server" if legacy else
-              f" other computers open http://<this computer's address>:{port}/login"), flush=True)
+        print("[mis] office-network access is ON:"
+              f" other computers open http://<this computer's address>:{port}/login", flush=True)
     print("[mis] database:", WH.path, WH.stats(), flush=True)
     if CFG.get("auto_sync_minutes") and "--no-sync" not in sys.argv:
         if tally_reachable():

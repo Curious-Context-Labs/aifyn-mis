@@ -1,8 +1,8 @@
 # MIS Tool — Python dependencies
-# Core app (dashboard, Tally sync, Q&A, access codes): Python 3.10+ standard library only.
+# Install once: py -m pip install -r requirements.txt   (Python 3.10+)
 # Tested on the owner's PC with Python 3.14.6.
 #
-# Web server (WORKPLAN P1-3). Without these, mis.py falls back to the built-in standard-library server.
+# Web server. Without these the app does not start (mis.py prints the install command).
 fastapi==0.163.2
 uvicorn==0.54.0
 pydantic==2.14.3

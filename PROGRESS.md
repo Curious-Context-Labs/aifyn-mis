@@ -4,6 +4,20 @@ Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
+## 2026-12-26 UTC – P2-8 proven, P2-9 done, installer fixes (interactive session)
+
+- **P2-8:** the owner made the repo public, so CI runs again. The `windows installer` job passed on 0dd6011: built,
+  installed silently, `/v2` answered 200, uninstalled.
+- **P2-9 (b)–(d):** built-in server, `--legacy-server`, `MisServer`/`Handler` and `test_server_parity.py` removed
+  (its checks are in `test_fastapi_server.py`). Without FastAPI, `mis.py` stops and prints the pip command.
+- **Installed-MIS fixes:** the Tally port was saved in the version folder, so an update would have reset it (now in
+  the data folder); nothing was logged (now `<data>/logs/mis.log`, digits and tokens masked, 2 MB cap); the voice
+  option never downloaded the speech model (now it does, into `<data>/models`). The CI smoke test covers all three.
+- Linux results no longer fail CI (owner: Windows is the priority); see docs/PENDING.md, Linux / Mac to-do.
+- **Tests (Mac, Python 3.14):** 34/35 files exit 0 (`test_qa_guard.py` fails on Mac only: SQLite wording),
+  snapshots 87 passed, cloud 43 passed.
+- **Never tested with a real Tally.**
+
 ## Handoff (end of the 8 Dec 2026 20:37 UTC run; same as the 7 Dec 20:37 and 8 Dec 00:37, 04:37, 08:37, 12:37, 16:37 runs)
 
 - **No change possible:** CI is still blocked by GitHub billing (checked 20:38 UTC on run 48108275748 for 5661eb8:
@@ -134,8 +148,8 @@ update would have rolled back.
 | P2-5 Licence | done (7 Dec 2026); placeholder public key |
 | P2-6 Heartbeat | done (7 Dec 2026) |
 | P2-7 Signed updates with rollback | done (7 Dec 2026); placeholder public key |
-| P2-8 Windows installer | partial (7 Dec 2026): written, portable parts tested, two start-up/upgrade bugs fixed; CI build + smoke test not yet run (CI billing) |
-| P2-9 Remove the built-in server | partial (7 Dec 2026): (a) FastAPI-only tests done; removal waits for P2-8's CI verification |
+| P2-8 Windows installer | done (26 Dec 2026) |
+| P2-9 Remove the built-in server | done (26 Dec 2026) |
 | P3-1 Relay in the cloud (Telegram) | done (7 Dec 2026) |
 | P3-2 PC relay client | done (7 Dec 2026) |
 | P3-3 Voice notes via the relay | done (7 Dec 2026): transcription on the PC |

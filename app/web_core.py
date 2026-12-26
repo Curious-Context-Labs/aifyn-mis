@@ -35,14 +35,19 @@ DEFAULTS = {
 }
 
 
+# Where this PC's own settings are saved. On an installed MIS that is the data folder, so an update (a new version
+# folder with a new config.json) keeps them; otherwise app/config.json as before.
+USER_CONFIG = os.path.join(DATA if os.environ.get("AIFYN_DATA_DIR") else HERE, "config.json")
+
+
 def load_config():
     cfg = dict(DEFAULTS)
-    p = os.path.join(HERE, "config.json")
-    if os.path.exists(p):
-        try:
-            cfg.update(json.load(open(p, encoding="utf-8")))
-        except Exception as e:
-            print("[mis] config.json could not be read:", e)
+    for p in dict.fromkeys((os.path.join(HERE, "config.json"), USER_CONFIG)):
+        if os.path.exists(p):
+            try:
+                cfg.update(json.load(open(p, encoding="utf-8")))
+            except Exception as e:
+                print("[mis] config.json could not be read:", e)
     return cfg
 
 
@@ -59,9 +64,9 @@ def _ledger_fix_once():
         try:
             n = WH.dedupe_ledgers(c["id"]); WH.reclassify(c["id"])
             if n:
-                print(f"[mis] {c['name']}: merged {n} ledger(s) stored twice after a rename in Tally", flush=True)
+                print(f"[mis] company {c['id']}: merged {n} ledger(s) stored twice after a rename in Tally", flush=True)
         except Exception as e:
-            print("[mis] ledger repair skipped:", c.get("name"), e, flush=True)
+            print("[mis] ledger repair skipped: company", c.get("id"), type(e).__name__, flush=True)
     WH.kv_set("ledger_fix", "cc-dedupe-1"); WH.bump_data_version()
 
 

@@ -6,7 +6,6 @@ import json
 import os
 import time
 import traceback
-from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlparse
 import outbound
 import qa3
@@ -28,7 +27,7 @@ from web_sync import companies_remove_post, tally_companies
 
 
 def response_headers(ctype, length):
-    """The headers every reply carries (both servers)."""
+    """The headers every reply carries."""
     return [("Content-Type", ctype), ("Content-Length", str(length)), ("Cache-Control", "no-store"),
             ("X-Content-Type-Options", "nosniff")]
 
@@ -53,7 +52,7 @@ class Routes:
     """Every route of the MIS, independent of the HTTP server (WORKPLAN P1-3).
     One object per request: path = the raw request target ("/api/x?a=1"), headers = any case-insensitive
     mapping with .get(), read(n) = reads n bytes of the request body. The reply is kept in .reply as
-    (status, body bytes, content type); web_app.py (FastAPI) and Handler (old server) send it."""
+    (status, body bytes, content type); web_app.py (FastAPI) sends it."""
 
     def __init__(self, path, headers, read, peer="127.0.0.1"):
         self.path, self.headers, self._read, self.reply = path, headers, read, None
@@ -402,27 +401,3 @@ class Routes:
             ENGINE.stop_flag = True
             return self._json({"stopping": True})
         return self._send(404, "not found", "text/plain")
-
-
-class Handler(BaseHTTPRequestHandler):
-    """The old standard-library server's handler (--legacy-server): same routes via Routes."""
-    def log_message(self, *a):
-        pass
-
-    def _run(self, method):
-        r = Routes(self.path, self.headers, self.rfile.read, peer=self.client_address[0])
-        getattr(r, method)()
-        if r.reply is None:
-            return
-        code, b, ctype = r.reply
-        self.send_response(code)
-        for k, v in response_headers(ctype, len(b)):
-            self.send_header(k, v)
-        self.end_headers()
-        self.wfile.write(b)
-
-    def do_GET(self):
-        self._run("do_GET")
-
-    def do_POST(self):
-        self._run("do_POST")

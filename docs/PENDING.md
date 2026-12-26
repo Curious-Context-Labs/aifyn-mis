@@ -1,6 +1,6 @@
-# What is pending (as of 6 Dec 2026)
+# What is pending (as of 26 Dec 2026)
 
-Phase 0 (baseline) and Phase 1 (restructure) are done; see `PROGRESS.md`. This file lists everything still open, who
+All WORKPLAN tasks are written; see `PROGRESS.md`. This file lists everything still open, who
 it waits on, and what "done" looks like. Update it when an item moves.
 
 ## Before showing the demo
@@ -22,7 +22,7 @@ on first setup; keep masked AI questions and cache repeats; Vercel hosting; Marg
 
 | Decision | Why | How to reverse |
 |---|---|---|
-| Q3: built-in server kept as fallback **until P2-9**, then removed (owner agreed to removal once the new server has everything) | No client PC has FastAPI until the installer bundles it | – |
+| Q3: built-in server removed in P2-9 (26 Dec), after the Windows installer passed its CI install test | Every install now bundles FastAPI | git history |
 | Update channels `stable` + `pilot`; install at night; keep one previous version; automatic rollback on failed self-test (P2-7) | Safe default for the first installs | Change in P2-7 settings |
 | Voice transcription stays on the PC, not on AiFyn's server (P3-3) | faster-whisper can't run on Vercel functions; keeps audio local | Add a small VM for transcription later |
 | AI model default `claude-sonnet-5-5`, changeable via env `AIFYN_AI_MODEL` (P4-4) | Accuracy matters more than cost for SQL; the cache cuts repeat cost | Set the env var |
@@ -40,10 +40,18 @@ on first setup; keep masked AI questions and cache repeats; Vercel hosting; Marg
 | P5-1: kept thin (the background sync runner still lives in the Tally engine) | Moving it changes sync behaviour that can't be fully tested without real Tally | A task before adding a second source |
 | P2-0: under FastAPI a route that fails without replying answers 204 (the old server closed the connection) | uvicorn cannot close without replying | – |
 
-## GitHub Actions billing
+## Linux / Mac to-do (Windows is the priority, owner 26 Dec)
 
-CI jobs stopped starting on 7 Dec 2026 ("recent account payments have failed or your spending limit needs to be
-increased"). Owner: GitHub → Settings → Billing and plans. Needed to verify P2-8 (Windows installer).
+CI runs the app tests on Ubuntu too, but a failure there no longer fails the run.
+- `test_qa_guard.py` fails on Ubuntu (`test_time_limit`: the slow query is refused as "not authorized" instead of
+  timing out) and on Mac with Python 3.14 (`test_giant_strings_bounded`: newer SQLite raises an error instead of
+  returning nothing). In both cases the unsafe query **is refused**; only the reason differs.
+- No installer or start-up entry for Linux or Mac.
+
+## Public repository (since 26 Dec)
+
+The owner made the repo public, so GitHub Actions minutes are free (the private free allowance ran out on 7 Dec). The
+full history was scanned on 26 Dec: no real keys, client names or books. Never commit client data or secrets.
 
 ## Accounts, keys and certificates
 

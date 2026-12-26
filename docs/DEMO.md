@@ -7,12 +7,13 @@ Limited, Alpha Plywood and Beta Infra. No Tally, no internet and no client data 
 ## Start it
 
 ```
+python -m pip install -r requirements.txt   # once
 python tools/demo.py              # Mac / Linux (Python 3.10+)
 DEMO.bat                          # Windows: double-click
 ```
 
-The browser opens at http://127.0.0.1:8790/v2. Stop with Ctrl+C. If you haven't installed FastAPI, the app uses
-its built-in server automatically, so the demo needs nothing beyond Python.
+The browser opens at http://127.0.0.1:8790/v2. Stop with Ctrl+C. The first line is needed only once per
+computer; Python 3.10+ must be installed.
 `python tools/demo.py --rebuild` starts again from fresh books.
 
 Screens captured from the demo are in `docs/demo/` (01-today.jpg … 12-original-dashboard.jpg). Use them as a backup if a

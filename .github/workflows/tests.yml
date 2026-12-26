@@ -16,6 +16,8 @@ jobs:
     name: ${{ matrix.os }} / Python 3.12
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
+    # Windows is the product. Linux results are shown but do not fail the run (docs/PENDING.md, Linux / Mac to-do).
+    continue-on-error: ${{ matrix.os == 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -121,18 +123,33 @@ jobs:
             & $signtool.FullName sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:CERT_PASSWORD /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $_.FullName
           }
           Remove-Item "$env:RUNNER_TEMP\cert.pfx"
-      - name: Smoke test (silent install, /v2 answers, silent uninstall)
+      - name: Smoke test (install, /v2 answers, install again with voice keeps settings, uninstall)
         shell: pwsh
         run: |
+          $data = "${env:ProgramData}\AiFyn\MIS\data"
+          function Wait-Mis {
+            for ($i = 0; $i -lt 90; $i++) {
+              try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8766/v2 -TimeoutSec 5; if ($r.StatusCode -eq 200) { Write-Host "/v2 answered 200"; return } } catch {}
+              Start-Sleep -Seconds 2
+            }
+            Get-ScheduledTask -TaskName "AiFyn MIS" | Format-List *
+            Get-Content "$data\logs\mis.log" -ErrorAction SilentlyContinue
+            throw "/v2 did not answer after install"
+          }
           $exe = Get-ChildItem installer\Output\*.exe | Select-Object -First 1
           Start-Process $exe.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
-          $ok = $false
-          for ($i = 0; $i -lt 90; $i++) {
-            try { $r = Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8766/v2 -TimeoutSec 5; if ($r.StatusCode -eq 200) { $ok = $true; break } } catch {}
-            Start-Sleep -Seconds 2
-          }
-          if (-not $ok) { Get-ScheduledTask -TaskName "AiFyn MIS" | Format-List *; throw "/v2 did not answer after install" }
-          Write-Host "/v2 answered 200"
+          Wait-Mis
+          if (-not (Select-String -Path "$data\logs\mis.log" -Pattern "ready at" -Quiet)) { throw "no log file" }
+          # first-run setup saves the Tally port; installing again (as an upgrade does) must keep it
+          $body = '{"owner_names":"Owner Person","tally_port":9123,"consent":{}}'
+          Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8766/api/owner/first-run -Headers @{"X-MIS"="1"} -ContentType "application/json" -Body $body | Out-Null
+          Start-Process $exe.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/TYPE=custom","/COMPONENTS=main,voice" -Wait
+          Wait-Mis
+          $port = (Invoke-RestMethod http://127.0.0.1:8766/api/owner/settings).tally_port
+          if ($port -ne 9123) { throw "the Tally port was lost by installing again: $port" }
+          if (-not (Test-Path "$data\models\small\model.bin")) { throw "the voice model was not downloaded" }
+          if (-not (Invoke-RestMethod http://127.0.0.1:8766/api/voice/status).available) { throw "voice is not available after the voice install" }
+          Write-Host "settings kept, voice ready"
           $un = Get-ChildItem "${env:ProgramFiles}\AiFyn\MIS\unins*.exe" | Select-Object -First 1
           Start-Process $un.FullName -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait
           Start-Sleep -Seconds 5

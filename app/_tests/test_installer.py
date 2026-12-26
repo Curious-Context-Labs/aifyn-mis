@@ -128,6 +128,39 @@ class NoConsole(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-2000:])
 
 
+class InstalledData(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="misdata_")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_settings_survive_an_update(self):
+        """A setting saved on an installed MIS goes to the data folder and beats the new version's config.json."""
+        data = os.path.join(self.tmp, "data")
+        os.makedirs(data)
+        json.dump({"tally_default_port": 9123}, open(os.path.join(data, "config.json"), "w"))
+        code = "import web_core as w; print(w.CFG['tally_default_port'], w.CFG['server_port'], w.USER_CONFIG)"
+        r = subprocess.run([sys.executable, "-c", code], cwd=APP, env=dict(os.environ, AIFYN_DATA_DIR=data),
+                           capture_output=True, text=True, timeout=120)
+        self.assertEqual(r.stdout.split(None, 2), ["9123", "8766", os.path.join(data, "config.json") + "\n"], r.stderr)
+
+    def test_log_file(self):
+        sys.path.insert(0, APP)
+        import logfile
+        f = logfile.LogFile(os.path.join(self.tmp, "logs"))
+        self.addCleanup(lambda: f._f.close())
+        print("[mis] ready on 8766, amount 12,34,567.50 phone 9876543210", file=f)
+        text = open(f.path, encoding="utf-8").read()
+        self.assertIn("ready on 8766", text)
+        self.assertNotIn("567", text)
+        self.assertNotIn("98765", text)
+        old, logfile.MAX_BYTES = logfile.MAX_BYTES, 10
+        try:
+            print("next", file=f)
+        finally:
+            logfile.MAX_BYTES = old
+        self.assertEqual(sorted(os.listdir(os.path.dirname(f.path))), ["mis.log", "mis.old.log"])
+
+
 class Script(unittest.TestCase):
     def test_iss_essentials(self):
         s = open(os.path.join(ROOT, "installer", "aifyn-mis.iss"), encoding="utf-8").read()

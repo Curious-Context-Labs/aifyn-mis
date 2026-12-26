@@ -1,8 +1,6 @@
 # -*- coding: utf-8 -*-
-"""P2-9 (a): the FastAPI server on its own – every status, header, guard and size limit that only
-test_server_parity.py checked so far (by comparing with the old standard-library server), written down as fixed
-expectations so the parity test (and the old server) can be retired once the installer bundles FastAPI.
-The expected values are what both servers answered on 7 Dec 2026. JSON bodies of the read endpoints are covered
+"""P2-9: the web server – every status, header, guard and size limit, written down as fixed expectations.
+The expected values are what FastAPI and the old standard-library server (removed in P2-9) both answered on 7 Dec 2026. JSON bodies of the read endpoints are covered
 by the snapshot tests; this file covers pages, error replies, headers, the localhost guard, admin POSTs, body
 limits and methods.
 Run:  python _tests/test_fastapi_server.py      (skips if FastAPI / uvicorn are missing)"""

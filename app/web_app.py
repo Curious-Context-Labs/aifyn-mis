@@ -76,8 +76,7 @@ async def unsupported(path: str):
 def bind_socket(port, host="127.0.0.1"):
     """A listening socket on host:port (127.0.0.1; 0.0.0.0 only with office-network access, P5-2); OSError if
     the port is taken.
-    Windows quirk: SO_REUSEADDR there lets a SECOND program bind the same port, so bind exclusively instead
-    (same as MisServer in mis.py)."""
+    Windows quirk: SO_REUSEADDR there lets a SECOND program bind the same port, so bind exclusively instead"""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         if os.name != "nt":
