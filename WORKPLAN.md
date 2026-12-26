@@ -160,7 +160,7 @@ existing "own bot" Telegram mode and the existing direct WhatsApp mode keep work
   install id` and tells the PC, which binds that chat to the person's existing access entry.
 - **Queue.** Incoming messages go into a per-install queue with a 24-hour TTL and are deleted once the PC acks
   them.
-- **PC endpoints.** `GET /api/relay/pull` (long poll ~25 s, within Vercel's limits), `POST /api/relay/ack`,
+- **PC endpoints.** `GET /api/relay/pull` (answers at once, PC asks again after 10 s; held open 25 s on an always-on server with `AIFYN_PULL_WAIT=25`), `POST /api/relay/ack`,
   `POST /api/relay/send` (text, chart photo, document). The cloud sends with env `TELEGRAM_BOT_TOKEN`.
 - **Logging.** Message bodies are never logged or kept after delivery.
 - **Setup.** `tools/set_webhook.py` prints the `setWebhook` call for the owner to run.
