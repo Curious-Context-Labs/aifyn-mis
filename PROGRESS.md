@@ -16,6 +16,13 @@ Newest entry at the top. Each unattended run adds one entry.
 - Linux results no longer fail CI (owner: Windows is the priority); see docs/PENDING.md, Linux / Mac to-do.
 - **Tests (Mac, Python 3.14):** 34/35 files exit 0 (`test_qa_guard.py` fails on Mac only: SQLite wording),
   snapshots 87 passed, cloud 43 passed.
+- **Q&A (rules):** amount / days filters on dues ("more than 1 lakh for over 60 days"; matches the ageing report at 30 /
+  60 / 90 / 180 days), "kisko paise dene hain" = payables, "kisne dena hai" = receivables, "sale and collection" = both.
+  Dues filters no longer go to the AI. New `test_owed_filters.py`. Snapshots changed on purpose (5 `*__ask` files, 2
+  questions): `90 din se purana bakaya` now applies the 90 days; `kisko paisa dena hai` now lists suppliers, not cash.
+- **AI provider:** the cloud can use any OpenAI-style API (`AIFYN_AI_BASE_URL`, e.g. Grok) instead of Anthropic. Tested
+  with a fake only; the SQL cache is now per model.
+- `docs/CLIENT_INSTALL.md`: install guide for the client's PC.
 - **Never tested with a real Tally.**
 
 ## Handoff (end of the 8 Dec 2026 20:37 UTC run; same as the 7 Dec 20:37 and 8 Dec 00:37, 04:37, 08:37, 12:37, 16:37 runs)

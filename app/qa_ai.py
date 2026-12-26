@@ -33,7 +33,7 @@ def wants_ai(question, rules_result):
         return False
     if not rules_result.get("ok") and rules_result.get("intent") is None:
         return True
-    return bool(FILTER_RX.search(q))
+    return bool(FILTER_RX.search(q)) and not rules_result.get("filtered")
 
 
 def _label(col):

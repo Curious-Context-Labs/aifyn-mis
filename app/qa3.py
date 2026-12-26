@@ -1273,6 +1273,77 @@ def add_dates(r, ctx):
 AI_FALLBACK = None      # set by the app to qa_ai.Fallback (P4-5); None = rules only, exactly as before
 
 
+# ------------------------------------------------ "more than 1 lakh", "for over 60 days", "50k se zyada"
+_NUM = r"(?:rs\.?|inr|₹)?\s*(?P<num>\d[\d,]*(?:\.\d+)?)\s*(?P<unit>lakhs?|lacs?|crores?|cr|k|thousands?|hazaa?r|days?|din|months?|mahine)?\b"
+_MORE = r"more than|greater than|older than|above|over|at least|atleast|exceeding|beyond"
+_LESS = r"less than|below|under|up ?to"
+FILTER_RES = [re.compile(rf"\b(?:(?P<more>{_MORE})|(?P<less>{_LESS}))\s+{_NUM}", re.I),
+              re.compile(rf"{_NUM}\s*(?:se|say)\s+(?:(?P<more>zyaa?da|jyaa?da|jada|upar|adhik|purana|purane)|(?P<less>kam|neeche))\b", re.I)]
+_UNIT = {"l": 1e5, "c": 1e7, "k": 1e3, "t": 1e3, "h": 1e3}
+
+
+def parse_filters(q):
+    """{"min", "max": amounts, "days": older than} named in the question; {} when there is none, None when one of
+    them is unclear (a bare small number, "less than 30 days") so nothing is guessed."""
+    out = {}
+    for rx in FILTER_RES:
+        for m in rx.finditer(q or ""):
+            v, u = float(m.group("num").replace(",", "")), (m.group("unit") or "").lower()
+            if u[:1] == "d" or u.startswith(("month", "mahin")):
+                if m.group("less"):
+                    return None
+                out["days"] = int(v * (1 if u[:1] == "d" else 30))
+            elif not u and v < 1000:
+                return None
+            else:
+                out["max" if m.group("less") else "min"] = v * _UNIT.get(u[:1], 1)
+    return out
+
+
+def ans_owed_filtered(q, ctx, kind, f):
+    """Who owes us / whom we owe, only parties whose balance (or its part older than N days) passes the amount.
+    Older part = balance less the bills of the last N days (FIFO, the same basis as the ageing)."""
+    d = ctx.today
+    x = ctx.an.positions(ctx.cids, d)["receivables" if kind == "debtors" else "payables"]
+    days = f.get("days")
+    recent = ctx.an._sum_by(ctx.cids, d - dt.timedelta(days=days), d) if days else {}
+    items = []
+    for it in x["items"]:
+        old = max(0.0, it["bal"] - recent.get(it["id"], (0, 0, 0))[0 if kind == "debtors" else 1]) if days else it["bal"]
+        if old > 0.5 and old > f.get("min", 0) and old < f.get("max", float("inf")):
+            items.append(dict(it, old=round(old, 2)))
+    items.sort(key=lambda i: -i["old"])
+    tot = round(sum(i["old"] for i in items), 2)
+    cond = " and ".join(f"{w} than {_fmt(f[k])}" for k, w in (("min", "more"), ("max", "less")) if k in f)
+    cond = " ".join(x for x in (cond, f"for over {days} days" if days else "") if x)
+    who = "Customers who owe us" if kind == "debtors" else "Suppliers we owe"
+    n = _n(q, 10)
+    return res("receivables" if kind == "debtors" else "payables", f"{who} {cond}", tot,
+               f"{who} {cond}: *{_fmt(tot)}* across {len(items)} parties" if items else f"No {'customer owes us' if kind == 'debtors' else 'supplier is owed'} {cond}.",
+               _rows(items, "old", n, (lambda i: f"total due {_fmt(i['bal'])}") if days else None),
+               note=(f"Only the part older than {days} days is counted. Ageing is FIFO (latest bills assumed unpaid); bill-wise "
+                     "ageing in Tally may differ." if days else "") + (f" Showing the top {n}." if len(items) > n else ""),
+               extra={"asof": d.isoformat(), "filtered": True})
+
+
+SALE_AND_COLLECTION = re.compile(r"\b(sales?|bikri)\b(?: \w+){0,2} (and|aur|n|or) (?:\w+ ){0,2}(collections?|receipts?|vasuli|vasooli)\b|"
+                                 r"\b(collections?|receipts?|vasuli|vasooli)\b(?: \w+){0,2} (and|aur|n|or) (?:\w+ ){0,2}(sales?|bikri)\b")
+WE_PAY = re.compile(r"\bkis ?ko\b.*\b(dena|dene|deni)\b|\bhum(e|ko|en|ein)?\b.*\b(dena|dene|deni) (hai|hain|he|h)\b")
+WE_GET = re.compile(r"\bkis ?ne\b.*\b(dena|dene|deni)\b|\bkis ?s[ei]\b.*\b(lena|lene|leni)\b|\bhum(e|ko|en|ein)?\b.*\b(lena|lene|leni) (hai|hain|he|h)\b")
+
+
+def ans_sales_and_collections(q, ctx):
+    """"Today's sale and collection": both figures for the same period, each exactly as its own question gives it."""
+    if not resolve_period(q, ctx)[0]:
+        q += " this month"
+    s, c = ans_flow("sales", q, ctx), ans_cash_moves("collections", q, ctx)
+    r = res("sales_collections", f"Sales and collections - {s['period']['label']}", s["value"], s["headline"] + "\n" + c["headline"],
+            [{"label": "Sales", "value": s["value"], "fmt": s["fmt"]}, {"label": "Collections from customers", "value": c["value"], "fmt": c["fmt"]}],
+            note=" ".join(dict.fromkeys(x for x in (s["note"], c["note"]) if x)), follow=["Who owes us", "Top customers", "Overdue receivables"])
+    r["period"] = s["period"]
+    return r
+
+
 def answer(question, an, cids, today=None, cfg=None, default_period=None):
     today = today or dt.date.today()
     ctx = Ctx(an, cids, today, default_period=default_period)
@@ -1304,6 +1375,10 @@ def _answer(question, an, cids, today=None, cfg=None, default_period=None, ctx=N
         ranked = [("cash_bank", 99)] + ranked
     if FD_Q.search(t) and not re.search(r"\binterest\b|\btds\b|\bbook(ed|ing)? (an? )?(new )?fd\b", t):
         ranked = [("fds", 100)] + ranked            # 'money in FDs', 'margin money', 'cash, bank and FDs' -> fixed deposits answer
+    if not ranked or ranked[0][0] in ("cash_bank", "receivables", "payables"):    # 'kisko paise dene hain' is not about cash
+        way = "receivables" if WE_GET.search(t) else "payables" if WE_PAY.search(t) else None
+        if way:
+            ranked = [(way, 98)] + [x for x in ranked if x[0] != "cash_bank"]
     intents = [i for i, s in ranked]
     top = intents[0] if intents else None
     if top is None and cfg:
@@ -1330,6 +1405,8 @@ def _answer(question, an, cids, today=None, cfg=None, default_period=None, ctx=N
             r = IS.answer(q, ctx, named=named)
             if r:
                 return r
+    if SALE_AND_COLLECTION.search(t) and not is_cmp:
+        return ans_sales_and_collections(q, ctx)
     if is_cmp:
         for i in intents:
             if i in flow_map:
@@ -1348,6 +1425,10 @@ def _answer(question, an, cids, today=None, cfg=None, default_period=None, ctx=N
         return ans_cash_moves(top, q, ctx, party)
     if party and (top in (None, "party", "receivables", "payables") or "balance" in t) and party["category"] not in ("sales",):
         return ans_party(q, ctx, party)
+    if not party and top in ("receivables", "payables", "overdue", "overdue_pay"):
+        f = parse_filters(q)
+        if f and not (top.startswith("overdue") and set(f) == {"days"} and f["days"] in (30, 60, 90)):   # ans_overdue has these
+            return ans_owed_filtered(q, ctx, "creditors" if top in ("payables", "overdue_pay") else "debtors", f)
     if top in ("cashflow",) or re.search(r"\bcash ?flow\b|\bfund ?flow\b|\bbridge\b|\bwhere did (the )?money go\b|\bpaisa kahan gaya\b", t):
         return ans_cashflow(q, ctx)
     owe = re.search(r"\b(owe|owes|outstanding|due|dues|pending|advance|advances)\b", t)

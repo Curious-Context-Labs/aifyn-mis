@@ -34,6 +34,7 @@ the code reads (`cloud/aifyn_cloud/store.py`).
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | P3-1 | see `NEEDED_FROM_OWNER.md` |
 | `WHATSAPP_*` | P3-4 | see `docs/WHATSAPP_SETUP.md` |
 | `ANTHROPIC_API_KEY`, optional `AIFYN_AI_MODEL` | P4-4 | console.anthropic.com |
+| or `AIFYN_AI_BASE_URL`, `AIFYN_AI_KEY`, `AIFYN_AI_MODEL` | P4-4 | another provider with an OpenAI-style API (e.g. Grok: `https://api.grok.com/v1`); used instead of Anthropic while the base URL is set |
 
 ## 4. Check it
 

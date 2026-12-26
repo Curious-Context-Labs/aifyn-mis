@@ -2,7 +2,9 @@
 the daily rate limit holds, nothing but the masked text, count and SQL is kept."""
 import json
 
+import httpx
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from aifyn_cloud import ai
@@ -98,6 +100,38 @@ def test_not_configured_and_bad_answers(monkeypatch):
     assert ai.ask_ai(fake, "q", VIEWS)["sql"] == ""
     fake = FakeAnthropic(stop_reason="refusal")
     assert ai.ask_ai(fake, "q", VIEWS)["sql"] == ""
+
+
+def test_openai_compatible_provider(monkeypatch):
+    seen = []
+
+    def reply(req):
+        seen.append(req)
+        return httpx.Response(200, json={"choices": [{"message": {"content": json.dumps(
+            {"sql": "SELECT SUM(amount) FROM v_sales", "params": [], "explanation": "Adds up sales."})}}]})
+    c = ai.OpenAICompatible("https://api.example.test/v1/", "k", "some-model", transport=httpx.MockTransport(reply))
+    assert ai.ask_ai(c, "sales", VIEWS)["sql"] == "SELECT SUM(amount) FROM v_sales"
+    body = json.loads(seen[0].content)
+    assert str(seen[0].url) == "https://api.example.test/v1/chat/completions" and seen[0].headers["authorization"] == "Bearer k"
+    assert body["model"] == "some-model" and "v_sales" in body["messages"][0]["content"]
+    assert body["messages"][1] == {"role": "user", "content": "sales"}
+    for bad in (httpx.Response(401, json={"error": "no"}), httpx.Response(200, json={}),
+                httpx.Response(200, json={"choices": [{"message": {"content": "[1]"}}]})):
+        c = ai.OpenAICompatible("https://api.example.test/v1", "k", "m", transport=httpx.MockTransport(lambda r, b=bad: b))
+        with pytest.raises(HTTPException) as e:
+            ai.ask_ai(c, "sales", VIEWS)
+        assert e.value.status_code == 502
+
+
+def test_provider_choice(monkeypatch):
+    for k in ("ANTHROPIC_API_KEY", "AIFYN_AI_BASE_URL", "AIFYN_AI_KEY", "AIFYN_AI_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+    assert ai.ai_client() is None
+    monkeypatch.setenv("AIFYN_AI_BASE_URL", "https://api.example.test/v1")
+    monkeypatch.setenv("AIFYN_AI_KEY", "k")
+    assert ai.ai_client() is None                        # no model named: not configured
+    monkeypatch.setenv("AIFYN_AI_MODEL", "m")
+    assert isinstance(ai.ai_client(), ai.OpenAICompatible)
 
 
 def test_normalise():

@@ -8,6 +8,8 @@ POST /api/ai/query (install auth) with {"question": masked text, "views": qa_vie
 - A miss calls Anthropic (env ANTHROPIC_API_KEY; model env AIFYN_AI_MODEL, default claude-sonnet-5-5) with the view
   descriptions; the answer is structured {sql, params, explanation}. Kept: masked question, count, SQL. Never names,
   figures or results (the AI never sees any).
+- Another provider: with env AIFYN_AI_BASE_URL set (any OpenAI-compatible API, e.g. https://api.grok.com/v1), that one is
+  used instead, with AIFYN_AI_KEY and AIFYN_AI_MODEL. The cache is per model, so a trial model's SQL is never reused.
 - Rate limit per install per day: env AIFYN_AI_DAILY_LIMIT (default 200), 429 above it.
 The PC still runs the SQL only through its query guard (app/qa_guard.py)."""
 import datetime as dt
@@ -18,6 +20,7 @@ import re
 import time
 from typing import Any, Dict, List
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -84,30 +87,67 @@ def _views_version(views):
     return v
 
 
-def anthropic_client():
-    """The real client, or None when ANTHROPIC_API_KEY is not set."""
+class OpenAICompatible:
+    """A provider with an OpenAI-style /chat/completions endpoint (httpx, no extra package)."""
+
+    def __init__(self, base_url, key, model, transport=None):
+        self.model = model
+        self.http = httpx.Client(base_url=base_url.rstrip("/"), timeout=25, transport=transport,
+                                 headers={"Authorization": "Bearer " + key})
+
+    def ask(self, system, question):
+        """The model's JSON text."""
+        system += "\n\nReply with one JSON object only, matching this schema:\n" + json.dumps(OUT_SCHEMA)
+        try:
+            r = self.http.post("/chat/completions", json={
+                "model": self.model, "temperature": 0, "response_format": {"type": "json_object"},
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": question}]})
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]["content"] or ""
+        except httpx.HTTPStatusError as e:
+            raise HTTPException(502, f"AI provider answered {e.response.status_code}")
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+            raise HTTPException(502, "AI provider could not be reached")
+
+
+def ai_client():
+    """The configured AI client, or None when no key is set."""
+    base = os.environ.get("AIFYN_AI_BASE_URL")
+    if base:
+        key, model = os.environ.get("AIFYN_AI_KEY"), os.environ.get("AIFYN_AI_MODEL")
+        return OpenAICompatible(base, key, model) if key and model else None
     if not os.environ.get("ANTHROPIC_API_KEY"):
         return None
     import anthropic                       # cloud only; imported when first needed
     return anthropic.Anthropic()
 
 
-def ask_ai(client, question, views):
-    """{sql, params, explanation} from the model (structured output; refusal = can't answer)."""
+def _ask_anthropic(client, system, question):
+    """The model's JSON text (structured output), or None when it refused."""
     resp = client.beta.messages.create(
         model=os.environ.get("AIFYN_AI_MODEL") or DEFAULT_MODEL,
         max_tokens=16000,
         betas=["server-side-fallback-2026-07-01"],
         fallbacks="default",
-        system=SYSTEM + "\n\nViews:\n" + json.dumps(views, ensure_ascii=False),
+        system=system,
         messages=[{"role": "user", "content": question}],
         output_config={"format": {"type": "json_schema", "schema": OUT_SCHEMA}},
     )
     if getattr(resp, "stop_reason", None) == "refusal":
+        return None
+    return next((b.text for b in resp.content if getattr(b, "type", "") == "text"), "")
+
+
+def ask_ai(client, question, views):
+    """{sql, params, explanation} from the configured AI (refusal = can't answer)."""
+    system = SYSTEM + "\n\nViews:\n" + json.dumps(views, ensure_ascii=False)
+    text = client.ask(system, question) if isinstance(client, OpenAICompatible) else _ask_anthropic(client, system, question)
+    if text is None:
         return {"sql": "", "params": [], "explanation": "The AI could not help with this question."}
-    text = next((b.text for b in resp.content if getattr(b, "type", "") == "text"), "")
     try:
         out = json.loads(text)
+        if not isinstance(out, dict):
+            raise ValueError
     except ValueError:
         raise HTTPException(502, "AI answer was not readable")
     sql = str(out.get("sql") or "").strip()
@@ -117,7 +157,7 @@ def ask_ai(client, question, views):
             "explanation": str(out.get("explanation") or "")[:500]}
 
 
-def router(store, require_install, client_factory=anthropic_client, clock=time.time):
+def router(store, require_install, client_factory=ai_client, clock=time.time):
     r = APIRouter()
 
     @r.post("/api/ai/query")
@@ -129,7 +169,7 @@ def router(store, require_install, client_factory=anthropic_client, clock=time.t
         if store.incr(f"ai:rate:{iid}:{day}", ex=2 * 86400) > limit:
             raise HTTPException(429, "daily AI question limit reached")
         norm = normalise(body.question)
-        h = hashlib.sha256(f"{vv}|{norm}".encode("utf-8")).hexdigest()[:32]
+        h = hashlib.sha256(f"{vv}|{os.environ.get('AIFYN_AI_MODEL') or DEFAULT_MODEL}|{norm}".encode("utf-8")).hexdigest()[:32]
         key = f"ai:q:{h}"
         rec = store.hgetall(key)
         now = str(int(clock()))

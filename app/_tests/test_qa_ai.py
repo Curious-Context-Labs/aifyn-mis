@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """P4-5: AI help wired into Q&A. End to end in this process: the cloud app (uvicorn, in-memory store, a fake
 Anthropic client) and the PC's qa3.answer with the AI fallback installed, on the synthetic books.
-- "Who owes us more than 1 lakh for over 60 days?" (an "avoid in demo" question) is answered by the AI path with the
-  right parties, labelled "Worked out by AI"; the cloud only ever saw the masked question;
+- "Sales bills more than 1 lakh" (a filter the rules ignore) is answered by the AI path with the right bills, labelled
+  "Worked out by AI"; the cloud only ever saw the masked question;
+- "Who owes us more than 1 lakh for over 60 days?" is answered by the rules and never sent to the AI;
 - with no tick, no activated licence, or no reachable cloud the reply is exactly the rules' reply;
 - a question the rules can't understand also goes to the AI; the bots' text carries the label.
 Run:  python _tests/test_qa_ai.py"""
@@ -18,10 +19,8 @@ import analytics as A, consent, licence as LIC, qa3, qa_ai, warehouse as W  # no
 
 FP = "e" * 64
 OWE_Q = "Who owes us more than 1 lakh for over 60 days?"
-OWE_SQL = ("SELECT party, SUM(amount) AS outstanding FROM v_outstanding_bills WHERE party_type = 'customer' AND "
-           "bill_ymd <= CAST(strftime('%Y%m%d', date(substr(:TODAY, 1, 4) || '-' || substr(:TODAY, 5, 2) || '-' || "
-           "substr(:TODAY, 7, 2), '-60 days')) AS INTEGER) GROUP BY party HAVING SUM(amount) > :AMOUNT_1 "
-           "ORDER BY outstanding DESC")
+BIG_Q = "Sales bills more than 1 lakh"
+BIG_SQL = ("SELECT party, voucher_no, amount FROM v_sales WHERE amount > :AMOUNT_1 ORDER BY amount DESC LIMIT 20")
 ODD_Q = "zxqv blorf wibble"
 
 
@@ -54,9 +53,8 @@ class AiQa(unittest.TestCase):
 
         def answer(kw):
             q = kw["messages"][0]["content"]
-            if "owes us more than AMOUNT_1" in q:
-                return {"sql": OWE_SQL, "params": ["TODAY", "AMOUNT_1"],
-                        "explanation": "Customers whose bills older than sixty days add up to more than the amount."}
+            if "more than AMOUNT_1" in q:
+                return {"sql": BIG_SQL, "params": ["AMOUNT_1"], "explanation": "Sales bills above the amount."}
             return {"sql": "SELECT COUNT(*) AS vouchers FROM v_sales", "params": [], "explanation": "Counts sales vouchers."}
         cls.fake = FakeAnthropic(answer=answer)
         cls.port = _free_port()
@@ -102,47 +100,43 @@ class AiQa(unittest.TestCase):
         qa3.AI_FALLBACK = self.ai if ai else None
         return qa3.answer(q, self.an, cids or [self.main], self.today, {})
 
-    def expected_owe(self, cid):
-        cut = int((self.today - dt.timedelta(days=60)).strftime("%Y%m%d"))
-        tot = {}
-        for party, amt in self.wh.q("""SELECT b.party, b.amount FROM bills b JOIN ledgers l ON l.company_id=b.company_id
-                                       AND l.name=b.party WHERE b.company_id=? AND l.category='debtors' AND b.bill_date<=?""",
-                                    (cid, cut)):
-            tot[party] = tot.get(party, 0) + amt
-        return sorted(((p, v) for p, v in tot.items() if v > 100000), key=lambda x: -x[1])
-
-    def test_avoid_in_demo_question_answered_by_ai(self):
-        rules = self.ask(OWE_Q, ai=False)
-        self.assertTrue(rules.get("ok"))                    # the rules give an answer, ignoring the filters
+    def test_filter_the_rules_ignore_answered_by_ai(self):
+        rules = self.ask(BIG_Q, ai=False)
+        self.assertTrue(rules.get("ok"))                    # the rules give an answer, ignoring the filter
         n0 = len(self.fake.calls)
-        r = self.ask(OWE_Q)
+        r = self.ask(BIG_Q)
         self.assertEqual(r["intent"], "ai", r)
         self.assertTrue(r["note"].startswith("Worked out by AI"))
-        want = self.expected_owe(self.main)
-        self.assertTrue(want, "the synthetic books should have such customers")
-        self.assertEqual([x["label"] for x in r["rows"]], [p for p, v in want])
-        self.assertEqual(r["rows"][0]["fmt"], qa3._fmt(want[0][1]))
+        want = self.wh.q("SELECT party, amount FROM v_sales WHERE company_id=? AND amount>100000 ORDER BY amount DESC LIMIT 20",
+                         (self.main,))
+        self.assertTrue(want, "the synthetic books should have such bills")
+        self.assertEqual([x["fmt"] for x in r["rows"]], [qa3._fmt(v) for p, v in want])
         # what reached the AI: masked, no names, no digits outside placeholders
-        sent = self.fake.calls[n0]["messages"][0]["content"]
-        self.assertEqual(sent, "who owes us more than AMOUNT_1 for over sixty days")
+        self.assertEqual(self.fake.calls[n0]["messages"][0]["content"], "sales bills more than AMOUNT_1")
         self.assertIn("Worked out by AI", qa3.to_text(r))
         # asked again: served from the cloud's cache, no second AI call
-        self.ask(OWE_Q)
+        self.ask(BIG_Q)
         self.assertEqual(len(self.fake.calls), n0 + 1)
 
+    def test_filtered_dues_stay_with_the_rules(self):
+        n0 = len(self.fake.calls)
+        r = self.ask(OWE_Q)
+        self.assertEqual((r["intent"], r["filtered"]), ("receivables", True))
+        self.assertEqual(len(self.fake.calls), n0)
+
     def test_rules_reply_when_anything_is_missing(self):
-        want = self.ask(OWE_Q, ai=False)
+        want = self.ask(BIG_Q, ai=False)
         self.c.set({"ai": False})                                         # no tick
-        self.assertEqual(self.ask(OWE_Q), want)
+        self.assertEqual(self.ask(BIG_Q), want)
         self.assertEqual(self.ai.last, "not ticked")
         self.c.set({"ai": True})
         no_lic = LIC.IssuedLicence(os.path.join(self.tmp, "none.json"), cloud_url=lambda: self.url)
         self.ai = qa_ai.Fallback(no_lic, lambda: self.url)                # licence not activated
-        self.assertEqual(self.ask(OWE_Q), want)
+        self.assertEqual(self.ask(BIG_Q), want)
         self.ai = qa_ai.Fallback(self.lic, lambda: f"http://127.0.0.1:{_free_port()}")   # cloud unreachable
-        self.assertEqual(self.ask(OWE_Q), want)
+        self.assertEqual(self.ask(BIG_Q), want)
         self.ai = qa_ai.Fallback(self.lic, lambda: "")                    # no cloud address
-        self.assertEqual(self.ask(OWE_Q), want)
+        self.assertEqual(self.ask(BIG_Q), want)
         self.assertEqual(self.ask("Sales this month"), self.ask("Sales this month", ai=False))   # rules answer it
 
     def test_not_understood_goes_to_ai(self):
