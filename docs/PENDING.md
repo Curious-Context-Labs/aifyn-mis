@@ -49,10 +49,9 @@ about 526,000 by itself; one on for 9 hours a day about 170,000).
 
 ## Linux / Mac to-do (Windows is the priority, owner 26 Dec)
 
-CI runs the app tests on Ubuntu too, but a failure there no longer fails the run.
-- `test_qa_guard.py` fails on Ubuntu (`test_time_limit`: the slow query is refused as "not authorized" instead of
-  timing out) and on Mac with Python 3.14 (`test_giant_strings_bounded`: newer SQLite raises an error instead of
-  returning nothing). In both cases the unsafe query **is refused**; only the reason differs.
+The Ubuntu tests pass again (26 Dec, a8352cb); a failure there still doesn't fail the run. Tracked in the GitHub project.
+- `test_qa_guard.py` fails on Mac with Python 3.14 (`test_giant_strings_bounded`: newer SQLite raises an error instead
+  of returning nothing). The unsafe query **is refused**; only the reason differs.
 - No installer or start-up entry for Linux or Mac.
 
 ## Public repository (since 26 Dec)
