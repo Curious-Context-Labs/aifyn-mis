@@ -3,6 +3,7 @@ secret refused, unknown chat gets the "send your link" reply, replies only to th
 import pytest
 from fastapi.testclient import TestClient
 
+from aifyn_cloud import relay
 from aifyn_cloud.auth import issue_install
 from aifyn_cloud.main import create_app
 from aifyn_cloud.relay import LINKED_REPLY, QUEUE_TTL, UNLINKED_REPLY, TelegramSender
@@ -30,7 +31,7 @@ def env(monkeypatch):
                               relay_wait=0, sleep=lambda s: None))
     a, sa = issue_install(store)
     b, sb = issue_install(store)
-    c.fake, c.clock = fake, clock
+    c.fake, c.clock, c.store = fake, clock, store
     c.ha, c.hb = {"Authorization": f"Bearer {a}.{sa}"}, {"Authorization": f"Bearer {b}.{sb}"}
     return c
 
@@ -47,6 +48,15 @@ def linked(env, chat=555):
     assert code["link"] == f"https://t.me/aifyn_mis_bot?start={code['code']}"
     assert env.post("/api/telegram/webhook", json=msg(chat, f"/start {code['code']}"), headers=SECRET).status_code == 200
     return code
+
+
+def test_server_sets_the_pace(env):
+    assert env.get("/api/relay/pull", headers=env.ha).json()["poll_after"] == 10      # answered at once: ask again in 10 s
+    assert relay.PULL_WAIT == 0                                                       # the default (Vercel)
+    slept = []
+    c = TestClient(create_app(env.store, clock=lambda: 1_800_000_000 + len(slept), relay_wait=3, sleep=slept.append))
+    r = c.get("/api/relay/pull", headers=env.ha).json()
+    assert r["poll_after"] == 0 and len(slept) == 3                                   # always-on: held open, no pause
 
 
 def test_link_message_pull_ack_reply(env):

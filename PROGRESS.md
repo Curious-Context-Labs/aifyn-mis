@@ -4,6 +4,13 @@ Newest entry at the top. Each unattended run adds one entry.
 
 **Everything still open (decisions, accounts, known gaps): see [`docs/PENDING.md`](docs/PENDING.md).**
 
+## 2026-12-26 UTC – Message check fits the free hosting plans (interactive session)
+
+- Owner: Vercel free plan for the pilot, always-on server once a client pays.
+- `GET /api/relay/pull` now answers at once with `poll_after` (10 s) instead of being held open 25 s; the PC follows it,
+  and checks every 2 s for 3 minutes after a message. First reply after a quiet spell: up to 10 s later.
+- `AIFYN_PULL_WAIT=25` brings back the held-open request on an always-on server; the PC app needs no change.
+
 ## 2026-12-26 UTC – SQLite 3.45 fix in the query guard (PR-watch session)
 
 - CI re-run of 0dd6011 (attempt 2): cloud ✅, windows installer ✅, **ubuntu ❌**. Ubuntu failure: `test_qa_guard` (`test_company_limit` error, `test_time_limit` failure): the guard refused

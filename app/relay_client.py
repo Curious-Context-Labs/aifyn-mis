@@ -2,7 +2,8 @@
 """Telegram through the AiFyn bot relay (WORKPLAN P3-2, P3-3).
 
 RelayApi has the same calls as telegram_bot.Api, so the bot's answer and render pipeline is reused unchanged:
-getUpdates becomes a long poll of the cloud queue (items are acked as soon as they arrive, like the bot's own
+getUpdates becomes a check of the cloud queue, as often as the cloud asks for ("poll_after"), and every 2 s for a few
+minutes after a message (items are acked as soon as they arrive, like the bot's own
 offset), every send goes to POST /api/relay/send, and getFile / download serve voice notes whose bytes came with the
 queued message (transcribed on this PC). "link" events bind a chat to a person's access entry here, using the
 person's access code locally (the cloud only ever sees the person's id number).
@@ -11,6 +12,7 @@ Needs the owner's "AiFyn bot" tick (consent `relay`) and an activated licence (i
 through outbound.py (destination aifyn_relay)."""
 import base64
 import json
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,6 +22,7 @@ import outbound
 from telegram_bot import TgError
 
 PULL_WAIT = 25
+BUSY_POLL, BUSY_FOR = 2, 180      # check every 2 s for 3 minutes after a message
 
 
 class RelayApi:
@@ -27,6 +30,7 @@ class RelayApi:
         self.licence, self.cloud_url, self.on_link = licence, cloud_url, on_link or (lambda ev: None)
         self.on_whatsapp = on_whatsapp            # P3-4: WhatsApp messages through the same relay (second channel)
         self._voice = {}
+        self._next = self._busy_until = 0.0       # time.monotonic(): when to check next; until when a chat is going on
 
     def ready(self):
         """(ok, why): consent ticked, licence activated, cloud address known."""
@@ -92,8 +96,13 @@ class RelayApi:
         return b
 
     def _pull(self, wait):
+        time.sleep(max(0.0, min(self._next - time.monotonic(), wait)))
         d = self._http(f"/api/relay/pull?max_wait={int(wait)}", timeout=wait + 15)
         items = d.get("items") or []
+        now, after = time.monotonic(), min(float(d.get("poll_after") or 0), 60)
+        if items:
+            self._busy_until = now + BUSY_FOR
+        self._next = now + (min(after, BUSY_POLL) if now < self._busy_until else after)
         if items:
             self._http("/api/relay/ack", {"ids": [i["id"] for i in items]})
         ups = []

@@ -32,6 +32,7 @@ the code reads (`cloud/aifyn_cloud/store.py`).
 | `AIFYN_LICENCE_SIGNING_KEY` | P2-5 | private key from `python tools/keys.py` |
 | `BLOB_READ_WRITE_TOKEN` | P2-7 | set by Vercel Blob (*Storage → Blob*) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET` | P3-1 | see `NEEDED_FROM_OWNER.md` |
+| `AIFYN_PULL_WAIT` | – | leave unset on Vercel (PCs check every 10 s when idle, 2 s during a chat). `25` only on an always-on server |
 | `WHATSAPP_*` | P3-4 | see `docs/WHATSAPP_SETUP.md` |
 | `ANTHROPIC_API_KEY`, optional `AIFYN_AI_MODEL` | P4-4 | console.anthropic.com |
 | or `AIFYN_AI_BASE_URL`, `AIFYN_AI_KEY`, `AIFYN_AI_MODEL` | P4-4 | another provider with an OpenAI-style API (e.g. Grok: `https://api.grok.com/v1`); used instead of Anthropic while the base URL is set |

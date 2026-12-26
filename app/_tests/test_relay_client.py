@@ -128,6 +128,35 @@ class Relay(unittest.TestCase):
         msg.update(m)
         return {"update_id": uid, "message": msg}
 
+    def test_checks_at_the_pace_the_cloud_sets(self):
+        clock, slept, asked, replies = [1000.0], [], [], []
+
+        class Clock:
+            monotonic = staticmethod(lambda: clock[0])
+
+            @staticmethod
+            def sleep(s):
+                slept.append(round(s, 2)); clock[0] += s
+        real, RC.time = RC.time, Clock
+        self.addCleanup(setattr, RC, "time", real)
+        api = RC.RelayApi(None, lambda: "")
+        api._http = lambda path, body=None, timeout=0: asked.append(path) or (replies.pop(0) if "pull" in path else {})
+        msg = {"items": [{"id": "a", "event": {"type": "other"}}], "poll_after": 10}
+
+        def pull(r):
+            replies.append(r)
+            slept.clear()
+            api.call("getUpdates", {"timeout": 25})
+            return slept[0]
+        self.assertEqual(pull({"items": [], "poll_after": 10}), 0)
+        self.assertEqual(pull(msg), 10)                         # idle: every 10 s
+        self.assertEqual(pull({"items": [], "poll_after": 10}), 2)      # a chat is going on: every 2 s
+        clock[0] += 200
+        self.assertEqual(pull({"items": [], "poll_after": 10}), 0)
+        self.assertEqual(pull({"items": [], "poll_after": 0}), 10)      # quiet for 3 minutes: 10 s again
+        self.assertEqual(pull({"items": []}), 0)                # an always-on cloud holds the request itself: no pause
+        self.assertEqual(asked.count("/api/relay/ack"), 1)
+
     def test_question_through_relay_matches_own_bot(self):
         # own-bot mode: what the bot sends for the question
         rec = Recorder()

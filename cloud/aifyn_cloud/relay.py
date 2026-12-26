@@ -6,7 +6,9 @@
   t.me/<TELEGRAM_BOT_USERNAME>?start=<code>; the cloud maps the chat to that install and queues a "link" event so
   the PC binds the chat to the person's access entry.
 - Queue: messages from linked chats go into the install's queue (24 hours at most) and are deleted when the PC acks
-  them (GET /api/relay/pull long-polls ~25 s, POST /api/relay/ack). Replies go out through POST /api/relay/send,
+  them (GET /api/relay/pull, POST /api/relay/ack). The server sets the pace: by default it answers at once and tells
+  the PC to ask again after 10 s (Vercel and Upstash count every second a request is held open). On an always-on
+  server set env AIFYN_PULL_WAIT=25: requests are then held until a message comes. The PC app needs no change. Replies go out through POST /api/relay/send,
   only to chats linked to that install. The cloud sends with TELEGRAM_BOT_TOKEN.
 - Message bodies are never logged and never kept after delivery.
 """
@@ -24,7 +26,8 @@ from pydantic import BaseModel, Field
 
 QUEUE_TTL = 24 * 3600
 CODE_TTL = 15 * 60
-PULL_WAIT = 25
+PULL_WAIT = int(os.environ.get("AIFYN_PULL_WAIT") or 0)    # seconds a pull is held open
+POLL_AFTER = 10            # a PC whose pull is not held asks again after this many seconds
 CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 SEND_METHODS = {"sendMessage", "sendPhoto", "sendDocument", "sendChatAction", "editMessageText",
                 "editMessageReplyMarkup", "answerCallbackQuery", "deleteMessage"}
@@ -203,7 +206,7 @@ def router(store, require_install, telegram=None, clock=time.time, wait=PULL_WAI
         while True:
             items = q.peek(iid)
             if items or clock() >= deadline:
-                return {"ok": True, "items": items}
+                return {"ok": True, "items": items, "poll_after": 0 if wait else POLL_AFTER}
             sleep(1)
 
     @r.post("/api/relay/ack")
